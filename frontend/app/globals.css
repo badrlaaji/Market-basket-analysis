@@ -1967,6 +1967,65 @@ main:has(.win-back-layout.has-panel) {
   height: 0.6rem;
 }
 
+/* Win back: three lists (call now, lost, one order only), one choice at a time */
+.list-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  border: 0;
+}
+
+.list-choice label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.6rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.list-choice label:hover {
+  border-color: var(--accent-soft);
+}
+
+.list-choice label.is-checked {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.list-choice label:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.list-choice input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.list-choice .count {
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.card-reasons {
+  margin: 0 0 1rem;
+  padding-left: 1.2rem;
+}
+
+.card-reasons li + li {
+  margin-top: 0.25rem;
+}
+
 .card-why {
   font-family: var(--font-display);
   font-size: var(--step-1);

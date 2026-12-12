@@ -2,6 +2,7 @@
 
 import json
 from datetime import datetime
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -12,6 +13,7 @@ from pipeline.export import (
     build_segment_top_products,
     build_stats,
     most_frequent_description,
+    read_quality,
 )
 
 ROWS = [
@@ -157,3 +159,11 @@ def test_segment_top_products_minimum_share(purchases: pd.DataFrame) -> None:
     names = pd.Series({"A": "RED MUG", "B": "BLUE LAMP", "C": "GREEN BOX"})
     top = build_segment_top_products(purchases, segments, names, min_share=0.6)
     assert top["stock_code"].tolist() == ["A", "C"]  # B and A (segment 1): 50 %
+
+
+def test_read_quality(tmp_path: Path) -> None:
+    """The ETL report goes into stats.json; no report (old run): None."""
+    report = tmp_path / "quality.json"
+    assert read_quality(report) is None
+    report.write_text('{"raw_rows": 10, "clean_rows": 8}')
+    assert read_quality(report) == {"raw_rows": 10, "clean_rows": 8}

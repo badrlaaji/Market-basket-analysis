@@ -144,3 +144,20 @@ def test_transition_counts_marks_new_customers() -> None:
     counts = transition_counts(before, now)
     assert counts.columns.tolist() == ["segment_before", "segment_now", "n_customers"]
     assert counts.values.tolist() == [[-1, 1, 1], [0, 0, 1], [3, 0, 1]]
+
+
+def test_name_segments_lost_is_the_oldest_lapsed_group() -> None:
+    """Of the 2 lapsed groups, the older one is Lost even if it spent a bit more.
+
+    Measured on 2026-12-12: 105 days / £421 and 491 days / £521; by value the
+    names were swapped ("At risk" for customers gone 491 days).
+    """
+    profiles = pd.DataFrame(
+        {
+            "prediction": [0, 1, 2, 3],
+            "recency_mean": [41.0, 96.0, 491.0, 105.0],
+            "monetary_mean": [12610.0, 1939.0, 521.0, 421.0],
+        }
+    )
+    named = name_segments(profiles).set_index("prediction")["segment_name"]
+    assert named.to_dict() == {0: "Champions", 1: "Promising", 3: "At risk", 2: "Lost"}

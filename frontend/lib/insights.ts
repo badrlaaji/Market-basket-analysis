@@ -64,8 +64,8 @@ export function seasonalityInsight(months: Month[]): string {
 /** This week, card 1: who may stop buying, and what they spent. */
 export function winBackInsight(page: AtRiskPage, threshold: number): string {
   return (
-    `${formatInt(page.total)} customers have less than a ${formatPercent(threshold, 0)} ` +
-    `chance of ordering again. Together they spent ${formatCompactPounds(page.revenue_at_risk)}.`
+    `${formatInt(page.groups.now)} regular customers ordered within the year but have less ` +
+    `than a ${formatPercent(threshold, 0)} chance of ordering again. Worth a call this week.`
   );
 }
 

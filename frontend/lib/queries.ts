@@ -1,5 +1,5 @@
 // Query strings shared by a page (first render) and its client component (updates).
-import type { AtRiskSort, RuleSort } from "@/lib/types";
+import type { AtRiskSort, CallGroup, RuleSort } from "@/lib/types";
 
 export type RuleFilters = {
   minConfidence: number;
@@ -21,6 +21,8 @@ export const DEFAULT_RULE_FILTERS: RuleFilters = {
 export const DEFAULT_THRESHOLD = 0.3;
 export const AT_RISK_TOP = 50;
 export const DEFAULT_AT_RISK_SORT: AtRiskSort = "stake"; // call first who has the most to lose
+export const DEFAULT_CALL_GROUP: CallGroup = "now"; // customers still worth a call
+const CALL_GROUPS: CallGroup[] = ["now", "lost", "one_order"];
 // Bounds and step of the threshold slider: a value from the URL is snapped to them
 export const THRESHOLD_MIN = 0.05;
 export const THRESHOLD_MAX = 0.9;
@@ -30,6 +32,7 @@ export type WinBackState = {
   threshold: number;
   segment: number | null;
   sort: AtRiskSort;
+  group: CallGroup;
   customer: number | null; // customer card open, if any
 };
 type Param = string | string[] | undefined;
@@ -66,12 +69,19 @@ export function parseSort(value: Param): AtRiskSort {
   return text === "spend" || text === "stake" ? text : DEFAULT_AT_RISK_SORT;
 }
 
+/** "now", "lost" or "one_order"; anything else → the list to call now. */
+export function parseGroup(value: Param): CallGroup {
+  const text = first(value);
+  return CALL_GROUPS.find((group) => group === text) ?? DEFAULT_CALL_GROUP;
+}
+
 /** Search parameters of /win-back → its state, every value checked. */
 export function parseWinBack(params: Record<string, Param>): WinBackState {
   return {
     threshold: parseThreshold(params.threshold),
     segment: parseSegment(params.segment),
     sort: parseSort(params.sort),
+    group: parseGroup(params.group),
     customer: parseCustomer(params.customer),
   };
 }
@@ -82,6 +92,7 @@ export function winBackSearch(state: WinBackState): string {
   if (state.threshold !== DEFAULT_THRESHOLD) params.set("threshold", state.threshold.toFixed(2));
   if (state.segment !== null) params.set("segment", String(state.segment));
   if (state.sort !== DEFAULT_AT_RISK_SORT) params.set("sort", state.sort);
+  if (state.group !== DEFAULT_CALL_GROUP) params.set("group", state.group);
   if (state.customer !== null) params.set("customer", String(state.customer));
   const text = params.toString();
   return text ? `?${text}` : "";
@@ -111,24 +122,28 @@ export function rulesExportQuery(filters: RuleFilters): string {
 // The /rules charts need every rule once (1,166 today; FastAPI accepts up to 2,000)
 export const ALL_RULES_QUERY = "?min_confidence=0&min_lift=0&sort=lift&limit=2000";
 
-/** Threshold, segment and sort → "?threshold=0.3&top=50&sort=stake&segment=2". */
+/** Threshold, segment, sort and list → "?threshold=0.30&top=50&sort=stake&group=now&segment=2". */
 export function atRiskQuery(
   threshold: number,
   segment: number | null = null,
   sort: AtRiskSort = DEFAULT_AT_RISK_SORT,
+  group: CallGroup | null = null, // null: every list
 ): string {
   const params = new URLSearchParams({
     threshold: threshold.toFixed(2),
     top: String(AT_RISK_TOP),
     sort,
   });
+  if (group !== null) params.set("group", group);
   if (segment !== null) params.set("segment", String(segment));
   return `?${params}`;
 }
 
 /** Same filters without the limit: every matching customer goes in the CSV file. */
 export function atRiskExportQuery(state: WinBackState): string {
-  const params = new URLSearchParams(atRiskQuery(state.threshold, state.segment, state.sort));
+  const params = new URLSearchParams(
+    atRiskQuery(state.threshold, state.segment, state.sort, state.group),
+  );
   params.delete("top");
   return `?${params}`;
 }

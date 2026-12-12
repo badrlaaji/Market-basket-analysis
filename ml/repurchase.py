@@ -1,6 +1,6 @@
 """Repurchase within 90 days: XGBoost vs a recency baseline, tracked with MLflow.
 
-clean.parquet (+ raw.parquet for cancellations)
+clean.parquet (+ cancellations.parquet, written by the ETL)
   -> outputs/repurchase_scores.parquet, outputs/model_report.json,
      data/interim/repurchase_metrics.json
 """
@@ -20,11 +20,10 @@ from sklearn.metrics import (
 )
 from xgboost import XGBClassifier
 
-from pipeline.etl import NON_PRODUCT_CODES
 from pipeline.tracking import log_run
 
 ROOT = Path(__file__).resolve().parents[1]
-RAW_PARQUET = ROOT / "data" / "interim" / "raw.parquet"
+CANCELLATIONS_PARQUET = ROOT / "data" / "interim" / "cancellations.parquet"
 CLEAN_PARQUET = ROOT / "data" / "interim" / "clean.parquet"
 SEGMENTS_PARQUET = ROOT / "outputs" / "segments.parquet"
 SCORES_PARQUET = ROOT / "outputs" / "repurchase_scores.parquet"
@@ -201,17 +200,9 @@ def score_date(df: pd.DataFrame) -> date:
     return df["invoice_date"].max().date() + timedelta(days=1)
 
 
-def cancelled_amounts(raw: pd.DataFrame) -> pd.Series:
-    """Cancelled amount per customer (negative), with the product rules of the ETL."""
-    raw = raw.assign(StockCode=raw["StockCode"].str.strip().str.upper())
-    cancelled = raw[
-        raw["Invoice"].str.startswith("C", na=False)
-        & ~raw["StockCode"].isin(NON_PRODUCT_CODES)  # same scope as monetary
-        & raw["Customer ID"].notna()
-    ].drop_duplicates()
-    amount = cancelled["Quantity"] * cancelled["Price"]  # quantity < 0
-    customers = cancelled["Customer ID"].astype("int64").rename("customer_id")
-    return amount.groupby(customers).sum()
+def cancelled_amounts(cancellations: pd.DataFrame) -> pd.Series:
+    """Cancelled amount per customer (negative), from the ETL's unpaired cancellations."""
+    return cancellations.groupby("customer_id")["amount"].sum()
 
 
 def score_customers(
@@ -263,7 +254,7 @@ def main() -> None:
     ref_date = score_date(df)
     now = build_features(df, ref_date)
     segments = pd.read_parquet(SEGMENTS_PARQUET)
-    cancelled = cancelled_amounts(pd.read_parquet(RAW_PARQUET))
+    cancelled = cancelled_amounts(pd.read_parquet(CANCELLATIONS_PARQUET))
     scores = score_customers(model, now, segments, cancelled)
     scores.to_parquet(SCORES_PARQUET, index=False)
     back = pd.read_parquet(SCORES_PARQUET)

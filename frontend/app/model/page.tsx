@@ -1,16 +1,18 @@
 import { connection } from "next/server";
+import DataQuality from "@/components/DataQuality";
 import ModelCharts from "@/components/ModelCharts";
 import NextStep from "@/components/NextStep";
 import { fetchApi } from "@/lib/fastapi";
 import { formatDate } from "@/lib/format";
 import { modelAnswer, seasonNote } from "@/lib/insights";
-import type { ModelReport, Month } from "@/lib/types";
+import type { ModelReport, Month, Stats } from "@/lib/types";
 
 export default async function ModelPage() {
   await connection(); // render at request time: no FastAPI call during next build
-  const [report, months] = await Promise.all([
+  const [report, months, stats] = await Promise.all([
     fetchApi<ModelReport>("/model"),
     fetchApi<Month[]>("/timeline"),
+    fetchApi<Stats>("/stats"),
   ]);
   const m = report.metrics;
 
@@ -37,6 +39,7 @@ export default async function ModelPage() {
           </p>
         }
       />
+      <DataQuality quality={stats.quality} />
     </main>
   );
 }

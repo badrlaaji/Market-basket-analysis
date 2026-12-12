@@ -192,6 +192,13 @@ class ModelReport(BaseModel):
     importances: list[Importance]
 
 
+class Quality(BaseModel):
+    raw_rows: int
+    removed: dict[str, int]  # rows removed by each cleaning rule, in order
+    clean_rows: int
+    clean_rows_without_customer: int  # kept for baskets, not for customers
+
+
 class Stats(BaseModel):
     raw_rows: int
     clean_rows: int
@@ -202,7 +209,12 @@ class Stats(BaseModel):
     products_in_rules: int
     first_date: str
     last_date: str
+    quality: Quality | None = None  # None: outputs written before the report existed
     model: ModelMetrics
+
+
+# now: orders on 2+ days, the last within a year; lost: none for a year; one_order: 1 day
+CallGroup = Literal["now", "lost", "one_order"]
 
 
 class AtRiskCustomer(BaseModel):
@@ -213,7 +225,9 @@ class AtRiskCustomer(BaseModel):
     monetary: float  # gross: purchases only (as in the segments)
     monetary_net: float  # gross + cancellations: default sort of /at-risk
     recency: int  # days since the last order, at the reference date
-    stake: float  # money at stake = monetary_net x (1 - proba_90d)
+    spend_12m: float  # purchases in the last 12 months
+    stake: float  # money at stake = spend_12m x (1 - proba_90d)
+    call_group: CallGroup
 
 
 class AtRiskPage(BaseModel):
@@ -222,6 +236,7 @@ class AtRiskPage(BaseModel):
     orders: (
         int  # their total number of orders (invoices): net spend / orders = order value
     )
+    groups: dict[CallGroup, int]  # customers per call group, before the group filter
     customers: list[AtRiskCustomer]
 
 
@@ -236,6 +251,9 @@ class CardProduct(BaseModel):
     stock_code: str
     description: str
     n_orders: int  # orders of the customer with this product
+    usual_gap_days: float | None  # median days between two orders of it; None: once
+    days_since: int  # days since the customer last bought it
+    due: bool  # days_since > 1.5 x usual gap: time to reorder
 
 
 class LostProduct(BaseModel):
@@ -273,6 +291,10 @@ class CustomerCard(BaseModel):
     monetary: float
     monetary_net: float
     stake: float
+    spend_12m: float  # purchases in the last 12 months
+    spend_prev_12m: float  # purchases in the 12 months before
+    call_group: CallGroup
+    reasons: list[str]  # why on the list: plain sentences from simple rules
     average_order: float  # net spend / orders
     products: list[CardProduct]  # what they usually buy (top 3)
     lost_products: list[LostProduct]

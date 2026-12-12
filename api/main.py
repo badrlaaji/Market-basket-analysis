@@ -19,6 +19,7 @@ from api.schemas import (
     AtRiskPage,
     BandRevenue,
     BasketIn,
+    CallGroup,
     CustomerCard,
     Flow,
     GridCell,
@@ -231,9 +232,12 @@ def get_at_risk(
     top: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
     segment: Segment = None,
     sort: AtRiskSort = "spend",
+    group: CallGroup | None = None,
 ) -> AtRiskPage:
     """Customers unlikely to buy within 90 days, by net spend or money at stake."""
-    totals, customers = queries.at_risk(DATA["scores"], threshold, top, segment, sort)
+    totals, customers = queries.at_risk(
+        DATA["scores"], threshold, top, segment, sort, group
+    )
     return AtRiskPage(**totals, customers=to_models(customers, AtRiskCustomer))
 
 
@@ -242,10 +246,11 @@ def export_at_risk(
     threshold: Threshold = 0.3,
     segment: Segment = None,
     sort: AtRiskSort = "spend",
+    group: CallGroup | None = None,
 ) -> Response:
     """Every customer matching the filters, as a CSV file (no limit)."""
     scores = DATA["scores"]
-    _, customers = queries.at_risk(scores, threshold, len(scores), segment, sort)
+    _, customers = queries.at_risk(scores, threshold, len(scores), segment, sort, group)
     return Response(
         queries.at_risk_csv(customers),
         media_type="text/csv",

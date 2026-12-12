@@ -20,20 +20,28 @@ CSV_COLUMNS += ["support", "confidence", "lift"]
 # /at-risk/export: API column -> CSV header (plain words for a spreadsheet)
 AT_RISK_CSV = {
     "customer_id": "customer_id",
+    "call_group": "list",
     "segment_name": "group",
     "proba_90d": "chance_90d",
     "recency": "last_order_days_ago",
     "stake": "money_at_stake",
+    "spend_12m": "spent_12_months",
     "monetary_net": "spent_net",
     "monetary": "spent_gross",
 }
 AT_RISK_SORTS = {"spend": "monetary_net", "stake": "stake"}  # sort -> column
+# Win back lists: who to call now, who is already gone, who never came back
+LOST_AFTER_DAYS = 365  # no order for a year: lost, a reactivation campaign
+CALL_GROUPS = ["now", "lost", "one_order"]
 # Customer card
 OVERDUE_FACTOR = 1.5  # overdue: last order more than 1.5 x the usual gap ago
 ROUGH_RHYTHM_DAYS = 4  # under 4 order days, the usual gap rests on 1 or 2 gaps
 CARD_PRODUCTS = 3  # "What they usually buy"
 CARD_OFFERS = 3  # patterns first; best sellers fill up to MIN_OFFERS
 MIN_OFFERS = 2
+MAX_REASONS = 3
+SPEND_DROP = 0.3  # "spent less": at least 30 % below the 12 months before
+SEASONAL_SHARE = 0.7  # "seasonal": 70 % of the order days in October-December
 # Risk of leaving by decile of the score: 1-3 high, 4-7 medium, 8-10 low
 RISK_LEVELS = {
     d: "high" if d <= 3 else "medium" if d <= 7 else "low" for d in range(1, 11)
@@ -169,15 +177,33 @@ def basket_scenarios(rules: pd.DataFrame, k: int = SCENARIOS) -> pd.DataFrame:
     return pd.DataFrame(chosen, columns=["items", "names", "n_rules"])
 
 
-def add_stake_and_recency(scores: pd.DataFrame, segments: pd.DataFrame) -> pd.DataFrame:
-    """Days since the last order, and money at stake = net spend x (1 - chance)."""
+def call_group(recency: pd.Series, order_days: pd.Series) -> pd.Series:
+    """one_order: a single order day; lost: none for a year; now: worth a call today.
+
+    Order days, not invoices: two invoices on the same day are one visit.
+    """
+    group = np.where(recency > LOST_AFTER_DAYS, "lost", "now")
+    return pd.Series(np.where(order_days == 1, "one_order", group), index=recency.index)
+
+
+def add_stake_and_recency(
+    scores: pd.DataFrame, segments: pd.DataFrame, profiles: pd.DataFrame
+) -> pd.DataFrame:
+    """Days since the last order, call group, money at stake = 12-month spend x (1 - chance).
+
+    A customer gone for years spent nothing in the last 12 months: nothing at stake.
+    """
     columns = ["customer_id", "recency", "frequency"]
     scores = scores.merge(segments[columns], on="customer_id")
+    columns = ["customer_id", "spend_12m", "n_order_days"]
+    scores = scores.merge(profiles[columns], on="customer_id", how="left")
+    scores["spend_12m"] = scores["spend_12m"].fillna(0.0)
     # Decile 1 = the tenth of customers with the lowest chance of ordering again
     decile = np.ceil(scores["proba_90d"].rank(method="first", pct=True) * 10)
     return scores.assign(
-        stake=scores["monetary_net"] * (1 - scores["proba_90d"]),
+        stake=scores["spend_12m"] * (1 - scores["proba_90d"]),
         risk_decile=decile.astype(int),
+        call_group=call_group(scores["recency"], scores["n_order_days"]),
     )
 
 
@@ -189,6 +215,7 @@ def load_outputs(outputs_dir: Path) -> dict[str, Any]:
     segments = pd.read_parquet(outputs_dir / "segments.parquet")
     profiles = pd.read_parquet(outputs_dir / "segment_profiles.parquet")
     scores = pd.read_parquet(outputs_dir / "repurchase_scores.parquet")
+    customer_profiles = pd.read_parquet(outputs_dir / "customer_profiles.parquet")
     segment_names = profiles[["segment", "segment_name"]]
     named_rules = add_names(rules, names)
     return {
@@ -202,7 +229,9 @@ def load_outputs(outputs_dir: Path) -> dict[str, Any]:
         "top_products": pd.read_parquet(outputs_dir / "segment_top_products.parquet"),
         "k_report": json.loads((outputs_dir / "segments_k_report.json").read_text()),
         "scores": add_stake_and_recency(
-            scores.merge(segment_names, on="segment", how="left"), segments
+            scores.merge(segment_names, on="segment", how="left"),
+            segments,
+            customer_profiles,
         ),
         "stats": json.loads((outputs_dir / "stats.json").read_text()),
         "timeline": pd.read_parquet(outputs_dir / "monthly_sales.parquet"),
@@ -210,9 +239,7 @@ def load_outputs(outputs_dir: Path) -> dict[str, Any]:
         "scenarios": basket_scenarios(named_rules),
         "transitions": pd.read_parquet(outputs_dir / "segment_transitions.parquet"),
         # Customer card: indexed by customer for a fast lookup per click
-        "profiles_by_id": pd.read_parquet(
-            outputs_dir / "customer_profiles.parquet"
-        ).set_index("customer_id"),
+        "profiles_by_id": customer_profiles.set_index("customer_id"),
         "customer_products": by_customer(outputs_dir / "customer_products.parquet"),
         "lost_products": by_customer(outputs_dir / "lost_products.parquet"),
     }
@@ -270,7 +297,12 @@ def rules_csv(rules: pd.DataFrame) -> str:
 def at_risk_csv(customers: pd.DataFrame) -> str:
     """At-risk customers as CSV text, money rounded to the penny."""
     table = customers[list(AT_RISK_CSV)].rename(columns=AT_RISK_CSV)
-    money = {"money_at_stake": 2, "spent_net": 2, "spent_gross": 2}
+    money = {
+        "money_at_stake": 2,
+        "spent_12_months": 2,
+        "spent_net": 2,
+        "spent_gross": 2,
+    }
     table = table.round({"chance_90d": 4, **money})
     return neutralize_formulas(table).to_csv(index=False)
 
@@ -318,19 +350,25 @@ def at_risk(
     top: int,
     segment: int | None = None,
     sort: str = "spend",
-) -> tuple[dict[str, float], pd.DataFrame]:
+    group: str | None = None,
+) -> tuple[dict[str, Any], pd.DataFrame]:
     """Customers with proba_90d < threshold, by net spend or money at stake.
 
     Also returns totals over all of them: count, net spend (purchases minus
-    cancellations) and orders.
+    cancellations) and orders, and how many fall in each call group (for the tabs).
     """
     risky = in_segment(scores, segment)
     risky = risky[risky["proba_90d"] < threshold]
+    counts = risky["call_group"].value_counts()
+    groups = {name: int(counts.get(name, 0)) for name in CALL_GROUPS}
+    if group is not None:
+        risky = risky[risky["call_group"] == group]
     risky = risky.sort_values(AT_RISK_SORTS[sort], ascending=False, kind="stable")
     totals = {
         "total": len(risky),
         "revenue_at_risk": float(risky["monetary_net"].sum()),
         "orders": int(risky["frequency"].sum()),
+        "groups": groups,
     }
     return totals, risky.head(top)
 
@@ -388,6 +426,61 @@ def card_offers(
     return offers
 
 
+def card_products(
+    products: pd.DataFrame, names: dict[str, str]
+) -> list[dict[str, Any]]:
+    """Usual products, those due for reorder first (last bought > 1.5 x their gap)."""
+    gap = products["usual_gap_days"]
+    products = products.assign(
+        due=gap.notna() & (products["days_since"] > OVERDUE_FACTOR * gap)
+    )
+    products = products.sort_values(["due", "rank"], ascending=[False, True])
+    return [
+        {
+            "stock_code": row.stock_code,
+            "description": names.get(row.stock_code, row.stock_code),
+            "n_orders": int(row.n_orders),
+            "usual_gap_days": None
+            if pd.isna(row.usual_gap_days)
+            else float(row.usual_gap_days),
+            "days_since": int(row.days_since),
+            "due": bool(row.due),
+        }
+        for row in products.head(CARD_PRODUCTS).itertuples()
+    ]
+
+
+def risk_reasons(score: pd.Series, profile: pd.Series, n_due: int) -> list[str]:
+    """Why the customer is on the list, in plain sentences (rules, not the model)."""
+    reasons = []
+    gap = profile["usual_gap_days"]
+    if int(profile["n_order_days"]) == 1:
+        reasons.append("Ordered only once.")
+    elif pd.notna(gap) and score["recency"] > OVERDUE_FACTOR * gap:
+        reasons.append(
+            f"Last order {int(score['recency'])} days ago; usually orders every {gap:.0f} days."
+        )
+    now, before = profile["spend_12m"], profile["spend_prev_12m"]
+    if before > 0 and now == 0:
+        reasons.append(
+            f"Nothing bought in the last 12 months (£{before:,.0f} the 12 months before)."
+        )
+    elif before > 0 and now < (1 - SPEND_DROP) * before:
+        reasons.append(
+            f"Spent {1 - now / before:.0%} less in the last 12 months than the 12 months before."
+        )
+    if n_due == 1:
+        reasons.append("1 usual product is due for reorder.")
+    elif n_due > 1:
+        reasons.append(f"{n_due} usual products are due for reorder.")
+    seasonal = profile["q4_share"] >= SEASONAL_SHARE
+    if seasonal and profile["n_order_days"] >= ROUGH_RHYTHM_DAYS:
+        reasons.append(
+            "Most orders fall in October to December: a quiet summer can be normal."
+        )
+    return reasons[:MAX_REASONS]
+
+
 def customer_card(data: dict[str, Any], customer_id: int) -> dict[str, Any] | None:
     """Everything the card shows for one customer; None if unknown."""
     scores = data["scores"]
@@ -403,7 +496,10 @@ def customer_card(data: dict[str, Any], customer_id: int) -> dict[str, Any] | No
     products = rows_for(data["customer_products"], customer_id)
     lost = rows_for(data["lost_products"], customer_id)
     # "What they usually buy" = still bought: a lost product is listed apart
-    usual = products[~products["stock_code"].isin(lost["stock_code"])]
+    usual = card_products(
+        products[~products["stock_code"].isin(lost["stock_code"])], names
+    )
+    n_due = sum(product["due"] for product in usual)
     return {
         **score[["customer_id", "segment", "segment_name", "proba_90d"]].to_dict(),
         **score[
@@ -420,12 +516,11 @@ def customer_card(data: dict[str, Any], customer_id: int) -> dict[str, Any] | No
         if gap is None
         else bool(score["recency"] > OVERDUE_FACTOR * gap),
         "rough_rhythm": int(profile["n_order_days"]) < ROUGH_RHYTHM_DAYS,
-        "products": [
-            {**row, "description": names.get(row["stock_code"], row["stock_code"])}
-            for row in usual.head(CARD_PRODUCTS)[["stock_code", "n_orders"]].to_dict(
-                orient="records"
-            )
-        ],
+        "spend_12m": float(profile["spend_12m"]),
+        "spend_prev_12m": float(profile["spend_prev_12m"]),
+        "call_group": score["call_group"],
+        "reasons": risk_reasons(score, profile, n_due),
+        "products": usual,
         "lost_products": [
             {**row, "description": names.get(row["stock_code"], row["stock_code"])}
             for row in lost.to_dict(orient="records")

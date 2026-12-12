@@ -7,7 +7,9 @@ import type { AtRiskPage, HistogramBin, SegmentProfile } from "@/lib/types";
 /** The customers and the histogram of one state of the page, fetched together. */
 function fetchList(state: WinBackState) {
   return Promise.all([
-    fetchApi<AtRiskPage>(`/at-risk${atRiskQuery(state.threshold, state.segment, state.sort)}`),
+    fetchApi<AtRiskPage>(
+      `/at-risk${atRiskQuery(state.threshold, state.segment, state.sort, state.group)}`,
+    ),
     fetchApi<HistogramBin[]>(`/at-risk/histogram${segmentQuery(state.segment)}`),
   ]);
 }

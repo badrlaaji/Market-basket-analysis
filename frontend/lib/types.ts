@@ -158,6 +158,13 @@ export type ModelReport = {
   importances: { feature: string; importance: number }[];
 };
 
+export type Quality = {
+  raw_rows: number;
+  removed: Record<string, number>; // rows removed by each cleaning rule, in order
+  clean_rows: number;
+  clean_rows_without_customer: number;
+};
+
 export type Stats = {
   raw_rows: number;
   clean_rows: number;
@@ -168,8 +175,12 @@ export type Stats = {
   products_in_rules: number;
   first_date: string;
   last_date: string;
+  quality: Quality | null; // null: outputs written before the report existed
   model: ModelMetrics;
 };
+
+// now: orders on 2+ days, the last within a year; lost: none for a year; one_order: one day
+export type CallGroup = "now" | "lost" | "one_order";
 
 export type AtRiskCustomer = {
   customer_id: number;
@@ -179,7 +190,9 @@ export type AtRiskCustomer = {
   monetary: number; // gross: purchases only
   monetary_net: number; // gross + cancellations
   recency: number; // days since the last order, at the date of the data
-  stake: number; // money at stake = monetary_net × (1 − proba_90d)
+  spend_12m: number; // purchases in the last 12 months
+  stake: number; // money at stake = spend_12m × (1 − proba_90d)
+  call_group: CallGroup;
 };
 
 export type AtRiskSort = "stake" | "spend";
@@ -188,6 +201,7 @@ export type AtRiskPage = {
   total: number; // customers below the threshold, before the limit
   revenue_at_risk: number; // their total net spend over the 2 years of data
   orders: number; // their total number of orders
+  groups: Record<CallGroup, number>; // customers per list, before the list filter
   customers: AtRiskCustomer[];
 };
 
@@ -198,9 +212,19 @@ export type HistogramBin = {
   monetary_net: number;
 };
 
-export type CardProduct = { stock_code: string; description: string; n_orders: number };
+export type CardProduct = {
+  stock_code: string;
+  description: string;
+  n_orders: number;
+  usual_gap_days: number | null; // median days between two orders of it; null: once
+  days_since: number; // days since the customer last bought it
+  due: boolean; // last bought more than 1.5 × its usual gap ago: time to reorder
+};
 
-export type LostProduct = CardProduct & {
+export type LostProduct = {
+  stock_code: string;
+  description: string;
+  n_orders: number;
   usual_gap_days: number; // median days between two orders of the product
   days_since: number; // days since the customer last bought it
 };
@@ -234,6 +258,10 @@ export type CustomerCard = {
   monetary: number;
   monetary_net: number;
   stake: number;
+  spend_12m: number; // purchases in the last 12 months
+  spend_prev_12m: number; // purchases in the 12 months before
+  call_group: CallGroup;
+  reasons: string[]; // why on the list, in plain sentences
   average_order: number;
   products: CardProduct[];
   lost_products: LostProduct[];

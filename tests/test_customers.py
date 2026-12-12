@@ -33,7 +33,7 @@ REF = date(2011, 3, 1)  # day after the last invoice
 def clean() -> pd.DataFrame:
     """Customer 1: 4 orders, gaps 10, 10, 30 days. Customer 2: 2 invoices, 1 day."""
     columns = ["invoice", "stock_code", "invoice_date", "customer_id", "country"]
-    return pd.DataFrame(ROWS, columns=columns)
+    return pd.DataFrame(ROWS, columns=columns).assign(quantity=1, price=10.0)
 
 
 def test_reference_date(clean: pd.DataFrame) -> None:
@@ -63,6 +63,9 @@ def test_customer_products_ranked(clean: pd.DataFrame) -> None:
     assert one["stock_code"].tolist() == ["C", "A", "B"]
     assert one["rank"].tolist() == [1, 2, 3]
     assert one["n_orders"].tolist() == [3, 3, 2]
+    # C: days 11 Jan, 21 Jan, 20 Feb (gaps 10, 30); A: every 10 days, B: 50 days
+    assert one["usual_gap_days"].tolist() == [20.0, 10.0, 50.0]
+    assert one["days_since"].tolist() == [9, 39, 9]
     assert build_customer_products(clean, top=1)["stock_code"].tolist() == ["C", "A"]
 
 
@@ -81,8 +84,32 @@ def test_lost_products_needs_a_gap_twice_the_habit(clean: pd.DataFrame) -> None:
     """On 2011-02-10, A was last bought 20 days ago: exactly 2 x 10, not lost yet."""
     before = clean[clean["invoice_date"] < datetime(2011, 2, 10)]
     extra = pd.DataFrame(
-        [("8", "B", datetime(2011, 2, 9, 9), 1.0, "United Kingdom")],
+        [("8", "B", datetime(2011, 2, 9, 9), 1.0, "United Kingdom", 1, 10.0)],
         columns=clean.columns,
     )
     lost = build_lost_products(pd.concat([before, extra]), date(2011, 2, 10))
     assert lost.empty
+
+
+def test_customer_spend_by_year_and_season() -> None:
+    """Spend in the last 12 months and the 12 before; share of order days in Q4."""
+    rows = [
+        # invoice, stock_code, invoice_date, customer_id, country, quantity, price
+        ("1", "A", datetime(2009, 11, 10, 9), 1.0, "UK", 2, 5.0),  # 12 months before
+        ("2", "A", datetime(2010, 10, 20, 9), 1.0, "UK", 1, 30.0),
+        ("3", "B", datetime(2010, 12, 1, 9), 1.0, "UK", 1, 20.0),
+        ("4", "B", datetime(2011, 2, 28, 9), 2.0, "UK", 1, 5.0),  # sets REF
+    ]
+    columns = ["invoice", "stock_code", "invoice_date", "customer_id", "country"]
+    clean = pd.DataFrame(rows, columns=[*columns, "quantity", "price"])
+    profiles = build_customer_profiles(clean).set_index("customer_id")
+    assert profiles.loc[1, ["spend_12m", "spend_prev_12m", "q4_share"]].tolist() == [
+        50.0,
+        10.0,
+        1.0,  # Nov, Oct, Dec
+    ]
+    assert profiles.loc[2, ["spend_12m", "spend_prev_12m", "q4_share"]].tolist() == [
+        5.0,
+        0.0,
+        0.0,
+    ]

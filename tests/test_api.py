@@ -88,6 +88,9 @@ CUSTOMER_PROFILES = pd.DataFrame(
         "first_order": ["2010-01-04"] * 6,
         "n_order_days": [10, 1, 2, 1, 8, 6],
         "usual_gap_days": [4.0, None, 100.0, None, 20.0, 15.0],
+        "spend_12m": [500.0, 300.0, 0.0, 0.0, 400.0, 50.0],
+        "spend_prev_12m": [0.0, 0.0, 800.0, 100.0, 600.0, 40.0],
+        "q4_share": [0.2, 0.0, 0.0, 0.0, 0.1, 0.8],  # 106: mostly Oct-Dec
     }
 )
 CUSTOMER_PRODUCTS = pd.DataFrame(
@@ -96,6 +99,8 @@ CUSTOMER_PRODUCTS = pd.DataFrame(
         "rank": [1, 2, 3, 4, 1],
         "stock_code": ["A", "D", "E", "B", "E"],
         "n_orders": [5, 3, 2, 1, 1],
+        "usual_gap_days": [20.0, 30.0, 30.0, None, None],
+        "days_since": [10, 60, 90, 100, 300],  # D: 60 > 1.5 x 30, due again
     }
 )
 LOST_PRODUCTS = pd.DataFrame(
@@ -146,6 +151,12 @@ STATS = {
     "products_in_rules": 4,
     "first_date": "2010-01-04",
     "last_date": "2011-12-09",
+    "quality": {
+        "raw_rows": 10,
+        "removed": {"drop_missing_required": 1, "drop_cancelled_orders": 1},
+        "clean_rows": 8,
+        "clean_rows_without_customer": 2,
+    },
     "model": {
         "train_date": "2011-06-12",
         "test_date": "2011-09-10",
@@ -484,7 +495,7 @@ def test_at_risk_rejects_bad_parameters(client: TestClient, query: str) -> None:
 
 
 def test_at_risk_returns_recency_and_stake(client: TestClient) -> None:
-    """recency comes from the segments; stake = net spend x (1 - chance)."""
+    """recency comes from the segments; stake = 12-month spend x (1 - chance)."""
     body = client.get("/at-risk?threshold=0.3").json()
     first = body["customers"][0]
     assert first["customer_id"] == 102
@@ -493,20 +504,24 @@ def test_at_risk_returns_recency_and_stake(client: TestClient) -> None:
 
 
 def test_at_risk_sort_by_stake(client: TestClient) -> None:
-    """101 spent more than 102 but will likely come back (0.9): less at stake."""
+    """101 spent more than 102 but will likely come back (0.9): less at stake.
+
+    103 and 104 bought nothing in the last 12 months: nothing left at stake.
+    """
     body = client.get("/at-risk?threshold=1&sort=stake").json()
-    # stakes: 105 360, 102 240, 104 95, 101 50, 106 37.5, 103 0
+    # stakes: 102 240, 105 160, 101 50, 106 37.5, 103 0, 104 0
     assert [c["customer_id"] for c in body["customers"]] == [
-        105,
         102,
-        104,
+        105,
         101,
         106,
         103,
+        104,
     ]
     assert [c["stake"] for c in body["customers"]] == pytest.approx(
-        [360.0, 240.0, 95.0, 50.0, 37.5, 0.0]
+        [240.0, 160.0, 50.0, 37.5, 0.0, 0.0]
     )
+    assert body["customers"][0]["spend_12m"] == 300.0
 
 
 def test_at_risk_default_sort_is_unchanged(client: TestClient) -> None:
@@ -526,18 +541,18 @@ def test_at_risk_export_csv(client: TestClient) -> None:
     assert "attachment" in response.headers["content-disposition"]
     lines = response.text.splitlines()
     assert lines[0] == (
-        "customer_id,group,chance_90d,last_order_days_ago,money_at_stake,"
-        "spent_net,spent_gross"
+        "customer_id,list,group,chance_90d,last_order_days_ago,money_at_stake,"
+        "spent_12_months,spent_net,spent_gross"
     )
     assert len(lines) == 1 + 6  # header + every customer below 1
-    assert lines[1] == "105,Champions,0.6,10,360.0,900.0,1000.0"
+    assert lines[1] == "102,one_order,Lost,0.2,300,240.0,300.0,300.0,300.0"
     assert [line.split(",")[0] for line in lines[1:]] == [
-        "105",
         "102",
-        "104",
+        "105",
         "101",
         "106",
         "103",
+        "104",
     ]
 
 
@@ -582,19 +597,24 @@ def test_customer_card_regular_customer(client: TestClient) -> None:
     )
     # probas ranked 104 < 103 < 102 < 106 < 105 < 101: 105 is 5th of 6 -> decile 9
     assert (card["risk_decile"], card["risk_level"]) == (9, "low")
-    assert card["stake"] == pytest.approx(360.0)
+    assert card["stake"] == pytest.approx(160.0)  # 400 in 12 months x (1 - 0.6)
+    assert (card["spend_12m"], card["spend_prev_12m"]) == (400.0, 600.0)
     assert card["average_order"] == pytest.approx(900.0 / 8)
 
 
 def test_customer_card_products_lost_and_offers(client: TestClient) -> None:
-    """Top 3 still bought (E, lost, is listed apart); offers: not his own products."""
+    """Top 3 still bought, due ones first (E, lost, is listed apart); offers new."""
     card = client.get("/customers/105").json()
-    assert [p["stock_code"] for p in card["products"]] == ["A", "D", "B"]
+    assert [p["stock_code"] for p in card["products"]] == ["D", "A", "B"]
     assert card["products"][0] == {
-        "stock_code": "A",
-        "description": "RED MUG",
-        "n_orders": 5,
+        "stock_code": "D",
+        "description": "PINK BAG",
+        "n_orders": 3,
+        "usual_gap_days": 30.0,
+        "days_since": 60,
+        "due": True,
     }
+    assert [p["due"] for p in card["products"]] == [True, False, False]
     assert card["lost_products"] == [
         {
             "stock_code": "E",
@@ -641,3 +661,72 @@ def test_customer_card_unknown_customer(
 ) -> None:
     """An unknown number: 404; not a number: 422."""
     assert client.get(f"/customers/{path}").status_code == status
+
+
+def test_at_risk_groups(client: TestClient) -> None:
+    """Call now: 2+ orders within a year; lost: over a year; one order apart."""
+    body = client.get("/at-risk?threshold=1").json()
+    assert body["groups"] == {"now": 3, "lost": 1, "one_order": 2}
+    by_group = {
+        group: [
+            c["customer_id"]
+            for c in client.get(f"/at-risk?threshold=1&group={group}").json()[
+                "customers"
+            ]
+        ]
+        for group in ["now", "lost", "one_order"]
+    }
+    assert by_group == {"now": [105, 101, 106], "lost": [103], "one_order": [102, 104]}
+    now = client.get("/at-risk?threshold=1&group=now").json()
+    assert (now["total"], now["groups"]["lost"]) == (3, 1)  # counts stay for the tabs
+    assert client.get("/at-risk?group=gone").status_code == 422
+
+
+def test_at_risk_export_one_group(client: TestClient) -> None:
+    """The CSV follows the list on screen."""
+    lines = client.get("/at-risk/export?threshold=1&group=lost").text.splitlines()
+    assert [line.split(",")[0] for line in lines[1:]] == ["103"]
+
+
+def test_customer_card_reasons(client: TestClient) -> None:
+    """Two or three plain sentences say why the customer is on the list."""
+    assert client.get("/customers/102").json()["reasons"] == ["Ordered only once."]
+    assert client.get("/customers/103").json()["reasons"] == [
+        "Last order 400 days ago; usually orders every 100 days.",
+        "Nothing bought in the last 12 months (£800 the 12 months before).",
+    ]
+    assert client.get("/customers/105").json()["reasons"] == [
+        "Spent 33% less in the last 12 months than the 12 months before.",
+        "1 usual product is due for reorder.",
+    ]
+    assert client.get("/customers/106").json()["reasons"] == [
+        "Most orders fall in October to December: a quiet summer can be normal.",
+    ]
+
+
+def test_call_group_counts_order_days_not_invoices() -> None:
+    """Two invoices on the same day are one visit: "one order only", not "call now"."""
+    recency = pd.Series([10, 183, 400, 400])
+    order_days = pd.Series([2, 1, 3, 1])
+    assert queries.call_group(recency, order_days).tolist() == [
+        "now",
+        "one_order",
+        "lost",
+        "one_order",
+    ]
+
+
+def test_stake_and_group_use_the_customer_profiles() -> None:
+    """15098 case: 2 invoices on 1 day -> one_order; stake on the 12-month spend."""
+    scores = pd.DataFrame(
+        {"customer_id": [1, 2], "proba_90d": [0.2, 0.5], "monetary_net": [100.0, 50.0]}
+    )
+    segments = pd.DataFrame(
+        {"customer_id": [1, 2], "recency": [183, 20], "frequency": [2, 5]}
+    )
+    profiles = pd.DataFrame(
+        {"customer_id": [1, 2], "spend_12m": [100.0, 40.0], "n_order_days": [1, 4]}
+    )
+    out = queries.add_stake_and_recency(scores, segments, profiles)
+    assert out["call_group"].tolist() == ["one_order", "now"]
+    assert out["stake"].tolist() == pytest.approx([80.0, 20.0])

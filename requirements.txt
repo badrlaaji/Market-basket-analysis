@@ -3,6 +3,7 @@ pyspark==4.2.0
 pandas==2.3.3
 pyarrow==25.0.1
 openpyxl==3.1.5
+psycopg[binary]==3.3.9  # PostgreSQL source (added 2026-12-12)
 scikit-learn==1.9.1
 xgboost-cpu==3.4.1
 mlflow==3.17.1

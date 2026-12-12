@@ -1,44 +1,34 @@
-"""Clean the raw transactions with PySpark: raw.parquet -> clean.parquet."""
+"""Clean the standard transactions with PySpark: raw.parquet -> clean.parquet.
 
-from pathlib import Path
+Also writes the cancellations still to subtract from spending
+(cancellations.parquet) and how many rows each rule removed (quality.json).
+"""
 
-from pyspark.sql import DataFrame
+import json
+
+from pyspark.sql import Column, DataFrame, Window
 from pyspark.sql import functions as F
 
+from pipeline.dataset import REQUIRED_COLUMNS, ROOT, STANDARD_COLUMNS, load_dataset
 from pipeline.spark_session import build_spark
 
-ROOT = Path(__file__).resolve().parents[1]
-RAW_PARQUET = ROOT / "data" / "interim" / "raw.parquet"
-CLEAN_PARQUET = ROOT / "data" / "interim" / "clean.parquet"
+INTERIM = ROOT / "data" / "interim"
+RAW_PARQUET = INTERIM / "raw.parquet"
+CLEAN_PARQUET = INTERIM / "clean.parquet"
+CANCELLATIONS_PARQUET = INTERIM / "cancellations.parquet"
+QUALITY_JSON = INTERIM / "quality.json"
 
-COLUMNS = {
-    "Invoice": "invoice",
-    "StockCode": "stock_code",
-    "Description": "description",
-    "Quantity": "quantity",
-    "InvoiceDate": "invoice_date",
-    "Price": "price",
-    "Customer ID": "customer_id",
-    "Country": "country",
-}
-
-# Codes that are not products (measured on raw.parquet, step 2).
-# Written upper-case: codes are normalized before this filter.
-NON_PRODUCT_CODES = [
-    "POST", "DOT", "C2", "C3",  # postage and carriage
-    "M",  # manual entries ("m" becomes "M")
-    "D", "S",  # discount, samples
-    "BANK CHARGES", "AMAZONFEE", "CRUK",  # fees and commissions
-    "ADJUST", "ADJUST2", "B",  # accounting adjustments ("A" invoices use "B")
-    "TEST001", "TEST002",  # test products
-    "GIFT", "GIFT_0001_10", "GIFT_0001_20", "GIFT_0001_30", "GIFT_0001_40",
-    "GIFT_0001_50", "GIFT_0001_60", "GIFT_0001_70", "GIFT_0001_80", "GIFT_0001_90",
-]  # fmt: skip
+CLEANING = load_dataset()["cleaning"]
+CANCELLATION_PREFIX = CLEANING["cancellation_prefix"]
+NON_PRODUCT_CODES = CLEANING["non_product_codes"]
+MAX_REMOVED_SHARE = CLEANING["max_removed_share"]
+# A cancellation undoes the purchase with the same customer, product and units
+MATCH_KEYS = ["customer_id", "stock_code", "units", "match_rank"]
 
 
-def rename_columns(df: DataFrame) -> DataFrame:
-    """Rename the Excel columns to snake_case."""
-    return df.select([F.col(old).alias(new) for old, new in COLUMNS.items()])
+def select_columns(df: DataFrame) -> DataFrame:
+    """Keep the standard columns, in the standard order."""
+    return df.select(STANDARD_COLUMNS)
 
 
 def normalize_stock_code(df: DataFrame) -> DataFrame:
@@ -46,9 +36,58 @@ def normalize_stock_code(df: DataFrame) -> DataFrame:
     return df.withColumn("stock_code", F.upper(F.trim("stock_code")))
 
 
-def drop_cancellations(df: DataFrame) -> DataFrame:
-    """Remove cancelled invoices (number starting with "C")."""
-    return df.filter(~F.col("invoice").startswith("C"))
+def drop_missing_required(df: DataFrame) -> DataFrame:
+    """Remove rows without invoice, product, quantity, date or price."""
+    return df.dropna(subset=REQUIRED_COLUMNS)
+
+
+def drop_exact_duplicates(df: DataFrame) -> DataFrame:
+    """Remove rows identical on every column."""
+    return df.dropDuplicates()
+
+
+def is_cancellation() -> Column:
+    """True for cancelled invoices (number starting with the prefix, "C")."""
+    return F.col("invoice").startswith(CANCELLATION_PREFIX)
+
+
+def numbered(df: DataFrame, units: Column) -> DataFrame:
+    """Add units and a rank among the lines with the same customer, product, units.
+
+    The rank pairs the 1st cancellation with the 1st purchase, the 2nd with
+    the 2nd, etc.: one cancellation never removes two purchases.
+    """
+    same = Window.partitionBy("customer_id", "stock_code", "units").orderBy(
+        "invoice_date", "invoice"
+    )
+    return df.withColumn("units", units).withColumn(
+        "match_rank", F.row_number().over(same)
+    )
+
+
+def purchases_and_cancellations(df: DataFrame) -> tuple[DataFrame, DataFrame]:
+    """Split the lines, both numbered for the pairing."""
+    purchases = numbered(df.filter(~is_cancellation()), F.col("quantity"))
+    cancellations = numbered(df.filter(is_cancellation()), -F.col("quantity"))
+    return purchases, cancellations
+
+
+def drop_cancelled_orders(df: DataFrame) -> DataFrame:
+    """Remove cancellations and the purchase each one undoes.
+
+    An 80,995-unit order cancelled the same day is not a sale. Purchases
+    without a customer are kept (null keys never match).
+    """
+    purchases, cancellations = purchases_and_cancellations(df)
+    kept = purchases.join(cancellations.select(MATCH_KEYS), MATCH_KEYS, "left_anti")
+    return kept.drop("units", "match_rank")
+
+
+def unpaired_cancellations(df: DataFrame) -> DataFrame:
+    """Cancellations that undo no purchase line (partial returns, older orders)."""
+    purchases, cancellations = purchases_and_cancellations(df)
+    alone = cancellations.join(purchases.select(MATCH_KEYS), MATCH_KEYS, "left_anti")
+    return alone.drop("units", "match_rank")
 
 
 def drop_invalid_quantity_price(df: DataFrame) -> DataFrame:
@@ -61,42 +100,71 @@ def drop_non_products(df: DataFrame) -> DataFrame:
     return df.filter(~F.col("stock_code").isin(NON_PRODUCT_CODES))
 
 
-def drop_exact_duplicates(df: DataFrame) -> DataFrame:
-    """Remove rows identical on every column."""
-    return df.dropDuplicates()
-
-
 def cast_customer_id(df: DataFrame) -> DataFrame:
     """Store customer_id as an integer; missing ids stay null."""
     return df.withColumn("customer_id", F.col("customer_id").cast("int"))
 
 
+# Order matters: duplicates first, so a doubled line cannot pair twice
 CLEANING_STEPS = [
-    drop_cancellations,
+    drop_missing_required,
+    drop_exact_duplicates,
+    drop_cancelled_orders,
     drop_invalid_quantity_price,
     drop_non_products,
-    drop_exact_duplicates,
 ]
+
+
+def prepare(df: DataFrame) -> DataFrame:
+    """Standard columns and normalized codes, before any rule."""
+    return normalize_stock_code(select_columns(df))
 
 
 def clean(df: DataFrame) -> DataFrame:
     """Apply every cleaning rule, in order, to the raw DataFrame."""
-    df = normalize_stock_code(rename_columns(df))
+    df = prepare(df)
     for step in CLEANING_STEPS:
         df = step(df)
     return cast_customer_id(df)
 
 
-def print_step_counts(df: DataFrame) -> None:
-    """Print how many rows each cleaning rule removes."""
-    df = normalize_stock_code(rename_columns(df))
+def cancellations_to_subtract(df: DataFrame) -> DataFrame:
+    """Unpaired cancellations of known customers and real products: amount < 0."""
+    df = drop_exact_duplicates(drop_missing_required(prepare(df)))
+    alone = drop_non_products(unpaired_cancellations(df))
+    alone = cast_customer_id(alone.filter(F.col("customer_id").isNotNull()))
+    return alone.select(
+        "customer_id",
+        "invoice_date",
+        (F.col("quantity") * F.col("price")).alias("amount"),
+    )
+
+
+def removed_counts(df: DataFrame) -> dict[str, int]:
+    """Rows before and after cleaning, and how many each rule removed."""
+    df = prepare(df)
     before = df.count()
-    print(f"raw: {before:,}")
+    counts = {"raw_rows": before, "removed": {}}
     for step in CLEANING_STEPS:
         df = step(df)
         after = df.count()
-        print(f"{step.__name__}: -{before - after:,} -> {after:,}")
+        counts["removed"][step.__name__] = before - after
         before = after
+    counts["clean_rows"] = before
+    counts["clean_rows_without_customer"] = df.filter(
+        F.col("customer_id").isNull()
+    ).count()
+    return counts
+
+
+def check_removed_share(counts: dict, max_share: float = MAX_REMOVED_SHARE) -> None:
+    """Stop the pipeline when too many rows are removed: the data is not usable."""
+    share = 1 - counts["clean_rows"] / counts["raw_rows"] if counts["raw_rows"] else 1.0
+    if share > max_share:
+        raise SystemExit(
+            f"{share:.0%} of the rows were removed (limit {max_share:.0%}): "
+            f"check dataset.toml and the source. Removed: {counts['removed']}"
+        )
 
 
 def quality_checks(df: DataFrame) -> dict[str, int]:
@@ -104,21 +172,29 @@ def quality_checks(df: DataFrame) -> dict[str, int]:
     row = df.agg(
         F.count("*").alias("rows"),
         F.count_if(F.col("description").isNull()).alias("null_description"),
-        F.count_if(~F.col("invoice").rlike(r"^\d")).alias("invoice_not_digit"),
+        F.count_if(F.col("invoice").startswith(CANCELLATION_PREFIX)).alias(
+            "cancellations"
+        ),
         F.count_if(F.col("description").rlike(r"^\d+$")).alias("numeric_description"),
     ).first()
     return row.asDict()
 
 
 def main() -> None:
-    """raw.parquet -> clean.parquet, then read it back and run the checks."""
+    """raw.parquet -> clean.parquet + cancellations + quality report."""
     spark = build_spark("etl")
     raw = spark.read.parquet(str(RAW_PARQUET)).cache()
-    print_step_counts(raw)
+    counts = removed_counts(raw)
+    for rule, removed in counts["removed"].items():
+        print(f"{rule}: -{removed:,}")
+    check_removed_share(counts)
     clean(raw).write.mode("overwrite").parquet(str(CLEAN_PARQUET))
+    cancellations_to_subtract(raw).write.mode("overwrite").parquet(
+        str(CANCELLATIONS_PARQUET)
+    )
+    QUALITY_JSON.write_text(json.dumps(counts, indent=2))
     back = spark.read.parquet(str(CLEAN_PARQUET))
-    print(f"Wrote {CLEAN_PARQUET.relative_to(ROOT)}")
-    print(f"customer_id type: {back.schema['customer_id'].dataType.simpleString()}")
+    print(f"Wrote {CLEAN_PARQUET.relative_to(ROOT)}: {counts['clean_rows']:,} rows")
     for key, value in quality_checks(back).items():
         print(f"{key}: {value:,}")
     spark.stop()

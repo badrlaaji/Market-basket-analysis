@@ -11,7 +11,7 @@ import {
   formatPounds,
   productName,
 } from "@/lib/format";
-import type { CustomerCard, Offer, RiskLevel } from "@/lib/types";
+import type { CardProduct, CustomerCard, Offer, RiskLevel } from "@/lib/types";
 import { useNarrow } from "@/lib/useNarrow";
 
 const RISK_LABELS: Record<RiskLevel, string> = { high: "High", medium: "Medium", low: "Low" };
@@ -22,6 +22,13 @@ function whyNow(card: CustomerCard): string {
   const last = `Last order ${formatDaysAgo(card.recency)}.`;
   if (card.usual_gap_days === null) return `One order day so far, no usual rhythm yet. ${last}`;
   return `Usually orders every ${formatInt(Math.round(card.usual_gap_days))} days. ${last}`;
+}
+
+/** "Every ~12 days, last 30 days ago" (or "Bought once, 30 days ago"). */
+function productRhythm(product: CardProduct): string {
+  const last = formatDaysAgo(product.days_since);
+  if (product.usual_gap_days === null) return `Bought once, ${last}`;
+  return `Every ~${formatInt(Math.round(product.usual_gap_days))} days, last ${last}`;
 }
 
 /** One offer: the product and why (a buying pattern, or only a best seller). */
@@ -65,6 +72,16 @@ function CardBody({ card }: { card: CustomerCard }) {
           A rough guide: the rhythm comes from only {formatInt(card.n_order_days)} order days.
         </p>
       )}
+      {card.reasons.length > 0 && (
+        <>
+          <h3>Why on the list</h3>
+          <ul className="card-reasons">
+            {card.reasons.map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <dl className="card-figures">
         <div>
@@ -78,7 +95,8 @@ function CardBody({ card }: { card: CustomerCard }) {
           <dt>Spent (net)</dt>
           <dd>{formatPounds(card.monetary_net)}</dd>
           <dd className="note">
-            {formatInt(card.n_orders)} orders, {formatPounds(card.average_order)} each
+            {formatInt(card.n_orders)} orders, {formatPounds(card.average_order)} each;{" "}
+            {formatPounds(card.spend_12m)} in the last 12 months
           </dd>
         </div>
         <div className="is-stake">
@@ -91,11 +109,19 @@ function CardBody({ card }: { card: CustomerCard }) {
       <ol className="card-list">
         {card.products.map((product) => (
           <li key={product.stock_code}>
-            <span>{productName(product.description)}</span>
-            <span className="code">{formatInt(product.n_orders)} orders</span>
+            <span>
+              {productName(product.description)}{" "}
+              {product.due && <span className="badge badge-alert">Due for reorder</span>}
+            </span>
+            <span className="code">
+              {formatInt(product.n_orders)} orders · {productRhythm(product)}
+            </span>
           </li>
         ))}
       </ol>
+      {card.products.some((product) => product.due) && (
+        <p className="note">Start the call with these: “You usually reorder them by now.”</p>
+      )}
 
       {card.lost_products.length > 0 && (
         <>

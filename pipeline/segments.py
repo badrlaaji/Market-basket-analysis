@@ -104,7 +104,11 @@ def profile_clusters(clustered: DataFrame) -> pd.DataFrame:
 
 
 def name_segments(profiles: pd.DataFrame) -> pd.DataFrame:
-    """Name 4 clusters: 2 most recent vs 2 others, then higher vs lower value."""
+    """Name 4 clusters: 2 most recent (higher value first), then 2 lapsed by recency.
+
+    Lapsed: the more recent is At risk, the older is Lost (by value, the names
+    were swapped once the cancelled orders were removed: DD-6).
+    """
     if len(profiles) != len(SEGMENT_NAMES):
         raise ValueError(f"expected {len(SEGMENT_NAMES)} clusters, got {len(profiles)}")
     by_recency = profiles.sort_values("recency_mean")
@@ -114,7 +118,7 @@ def name_segments(profiles: pd.DataFrame) -> pd.DataFrame:
             recent.sort_values(
                 "monetary_mean", ascending=False
             ),  # Champions, Promising
-            lapsed.sort_values("monetary_mean", ascending=False),  # At risk, Lost
+            lapsed,  # already by recency: At risk, then Lost
         ]
     )
     # KMeans cluster numbers are arbitrary: segment ids follow the names

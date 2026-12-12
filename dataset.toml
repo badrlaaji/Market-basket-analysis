@@ -1,0 +1,37 @@
+# The shop's sales data: where it is and what its columns are called.
+# Change this file (not the code) to plug in another shop.
+
+[source]
+type = "excel"  # excel | csv | postgres
+path = "data/raw/online_retail_II.xlsx"  # excel and csv only, from the repository root
+# postgres only: the query; the connection string comes from the DATABASE_URL variable
+# query = "SELECT invoice_no, product_code, product_name, qty, sold_at, unit_price, client_id, country FROM sales"
+# date_format = "%d/%m/%Y %H:%M"  # only if the dates are text in another format than ISO
+
+# Standard name = column name in the shop's data.
+# Required: invoice, stock_code, quantity, invoice_date, price.
+# Optional: description, customer_id (without it, only "Sell more" works), country.
+[columns]
+invoice = "Invoice"
+stock_code = "StockCode"
+description = "Description"
+quantity = "Quantity"
+invoice_date = "InvoiceDate"
+price = "Price"
+customer_id = "Customer ID"
+country = "Country"
+
+[cleaning]
+cancellation_prefix = "C"  # invoices starting with it are cancellations
+max_removed_share = 0.3  # stop the pipeline if more rows than this are removed
+# Codes that are not products (measured on the UCI data, step 2); upper-case
+non_product_codes = [
+    "POST", "DOT", "C2", "C3",  # postage and carriage
+    "M",  # manual entries
+    "D", "S",  # discount, samples
+    "BANK CHARGES", "AMAZONFEE", "CRUK",  # fees and commissions
+    "ADJUST", "ADJUST2", "B",  # accounting adjustments
+    "TEST001", "TEST002",  # test products
+    "GIFT", "GIFT_0001_10", "GIFT_0001_20", "GIFT_0001_30", "GIFT_0001_40",
+    "GIFT_0001_50", "GIFT_0001_60", "GIFT_0001_70", "GIFT_0001_80", "GIFT_0001_90",
+]

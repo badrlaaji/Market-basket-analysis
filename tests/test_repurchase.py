@@ -119,21 +119,12 @@ def test_score_date_is_day_after_last_invoice(transactions: pd.DataFrame) -> Non
     assert score_date(transactions) == date(2011, 12, 10)
 
 
-def test_cancelled_amounts_uses_the_etl_product_rules() -> None:
-    """Customer 1: -3 (duplicate and postage ignored); 2: -5; unknown dropped."""
-    day = datetime(2011, 5, 2, 10, 0)
-    rows = [
-        ("C1", "a ", "RED MUG", -2, day, 1.5, 1.0, "UK"),  # code normalized to A
-        ("C1", "a ", "RED MUG", -2, day, 1.5, 1.0, "UK"),  # exact duplicate
-        ("C2", "POST", "POSTAGE", -1, day, 18.0, 1.0, "UK"),  # not a product
-        ("C3", "22423", "CAKESTAND", -1, day, 5.0, 2.0, "UK"),
-        ("C4", "22423", "CAKESTAND", -3, day, 5.0, None, "UK"),  # no customer
-        ("10", "A", "RED MUG", 4, day, 1.5, 1.0, "UK"),  # a purchase, not cancelled
-    ]
-    columns = ["Invoice", "StockCode", "Description", "Quantity"]
-    columns += ["InvoiceDate", "Price", "Customer ID", "Country"]
-    cancelled = cancelled_amounts(pd.DataFrame(rows, columns=columns))
-    assert cancelled.to_dict() == {1: -3.0, 2: -5.0}
+def test_cancelled_amounts_sums_per_customer() -> None:
+    """The ETL already removed paired, duplicated and non-product cancellations."""
+    cancellations = pd.DataFrame(
+        {"customer_id": [1, 1, 2], "amount": [-1.0, -2.0, -5.0]}
+    )
+    assert cancelled_amounts(cancellations).to_dict() == {1: -3.0, 2: -5.0}
 
 
 def test_score_customers_contract(transactions: pd.DataFrame) -> None:

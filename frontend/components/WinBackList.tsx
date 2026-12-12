@@ -24,7 +24,13 @@ import {
   winBackSearch,
   type WinBackState,
 } from "@/lib/queries";
-import type { AtRiskPage, AtRiskSort, HistogramBin, SegmentProfile } from "@/lib/types";
+import type {
+  AtRiskPage,
+  AtRiskSort,
+  CallGroup,
+  HistogramBin,
+  SegmentProfile,
+} from "@/lib/types";
 import { useCustomerCard } from "@/lib/useCustomerCard";
 import { useDebounce } from "@/lib/useDebounce";
 
@@ -35,6 +41,26 @@ const FOLDED_ROWS = 10; // rows shown before "Show all"
 const SORT_LABELS: Record<AtRiskSort, string> = {
   stake: "Money at stake",
   spend: "Highest spend",
+};
+// Three lists, three different actions
+const LISTS: Record<CallGroup, { label: string; who: string; action: string }> = {
+  now: {
+    label: "Call now",
+    who: "ordered within the year but may stop buying",
+    action:
+      "Call the customers at the top of the list first, with a personal offer: they have the most money at stake.",
+  },
+  lost: {
+    label: "Lost",
+    who: "have not ordered for over a year",
+    action:
+      "Too late for a call each: send one reactivation offer to the whole list, then move on.",
+  },
+  one_order: {
+    label: "One order only",
+    who: "ordered once and never came back",
+    action: "Offer a small discount on a second order: they never got the habit.",
+  },
 };
 
 /** GET a JSON route of Next.js; throws on an error status. */
@@ -59,8 +85,14 @@ export default function WinBackList({
   const [threshold, setThreshold] = useState(initialState.threshold);
   const [segment, setSegment] = useState(initialState.segment);
   const [sort, setSort] = useState(initialState.sort);
+  const [group, setGroup] = useState(initialState.group);
   const [shown, setShown] = useState<Shown>({
-    query: atRiskQuery(initialState.threshold, initialState.segment, initialState.sort),
+    query: atRiskQuery(
+      initialState.threshold,
+      initialState.segment,
+      initialState.sort,
+      initialState.group,
+    ),
     page: initialPage,
   });
   const [histogram, setHistogram] = useState<Bins>({
@@ -71,8 +103,8 @@ export default function WinBackList({
   const [unfolded, setUnfolded] = useState(false);
   const [openId, setOpenId] = useState(initialState.customer);
 
-  const state: WinBackState = { threshold, segment, sort, customer: openId };
-  const liveQuery = atRiskQuery(threshold, segment, sort);
+  const state: WinBackState = { threshold, segment, sort, group, customer: openId };
+  const liveQuery = atRiskQuery(threshold, segment, sort, group);
   const query = useDebounce(liveQuery);
   const binsQuery = segmentQuery(segment);
   const loading = query !== shown.query || query !== liveQuery;
@@ -112,7 +144,8 @@ export default function WinBackList({
     return () => controller.abort();
   }, [binsQuery, histogram.query]);
 
-  const { total, revenue_at_risk: revenue, customers } = shown.page;
+  const { total, revenue_at_risk: revenue, customers, groups } = shown.page;
+  const list = LISTS[group];
   const segmentName = profiles.find((p) => p.segment === segment)?.segment_name;
   const who = segmentName ? `${segmentName} customers` : "customers";
   const rows = unfolded ? customers : customers.slice(0, FOLDED_ROWS);
@@ -149,7 +182,7 @@ export default function WinBackList({
         <header className="page-head">
           <h1 className="question">Who is about to stop buying?</h1>
           <p className={loading ? "answer is-loading" : "answer"} aria-live="polite">
-            {formatInt(total)} {who} may stop buying. Together they spent{" "}
+            {formatInt(total)} {who} {list.who}. Together they spent{" "}
             {formatCompactPounds(revenue)}.
           </p>
           <p className="lede">
@@ -159,10 +192,26 @@ export default function WinBackList({
           </p>
         </header>
 
-        <NextStep>
-          Call the customers at the top of the list first, with a personal offer: they have the
-          most money at stake.
-        </NextStep>
+        <fieldset className="list-choice">
+          <legend className="visually-hidden">Which list</legend>
+          {(Object.keys(LISTS) as CallGroup[]).map((key) => (
+            <label key={key} className={key === group ? "is-checked" : undefined}>
+              <input
+                type="radio"
+                name="group"
+                value={key}
+                checked={key === group}
+                onChange={() => {
+                  setGroup(key);
+                  setUnfolded(false);
+                }}
+              />
+              {LISTS[key].label} <span className="count">{formatInt(groups[key])}</span>
+            </label>
+          ))}
+        </fieldset>
+
+        <NextStep>{list.action}</NextStep>
 
         <div className="controls">
           <label className="field">
@@ -223,7 +272,8 @@ export default function WinBackList({
           <div className="section-head">
             <h2 id="list-title">Who to contact first</h2>
             <p className="note">
-              <Term id="stake">Money at stake</Term> = spent × chance of not coming back
+              <Term id="stake">Money at stake</Term> = spent in the last 12 months × chance of not
+              coming back
             </p>
           </div>
           <p className="note list-status">

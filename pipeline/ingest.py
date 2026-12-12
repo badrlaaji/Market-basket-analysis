@@ -1,20 +1,26 @@
-"""Read the Excel file (2 sheets) and save it as one Parquet file."""
+"""Read the shop's sales (Excel, CSV or PostgreSQL) into one standard Parquet file.
 
+dataset.toml says where the data is and what its columns are called.
+"""
+
+import os
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
+import psycopg
 
-ROOT = Path(__file__).resolve().parents[1]
-RAW_XLSX = ROOT / "data" / "raw" / "online_retail_II.xlsx"
+from pipeline.dataset import ROOT, STANDARD_COLUMNS, load_dataset
+
 RAW_PARQUET = ROOT / "data" / "interim" / "raw.parquet"
-# Columns mix numbers and text (489434, C489449; 4 descriptions are numbers):
-# read them as text, else Parquet fails with ArrowInvalid / ArrowTypeError
-DTYPES = {"Invoice": str, "StockCode": str, "Description": str}
+# Codes mix numbers and text (489434, C489449; 4 descriptions are numbers):
+# read them as text, else Parquet fails and "00012" would lose its zeros
+TEXT_COLUMNS = ["invoice", "stock_code", "description", "country"]
 
 
-def read_sheets(path: Path) -> dict[str, pd.DataFrame]:
-    """Read every sheet of the Excel file, codes as text."""
-    return pd.read_excel(path, sheet_name=None, dtype=DTYPES)
+def text_dtypes(columns: dict[str, str]) -> dict[str, type]:
+    """dtype argument of pandas: the shop's text columns read as str."""
+    return {columns[name]: str for name in TEXT_COLUMNS if name in columns}
 
 
 def concat_sheets(sheets: dict[str, pd.DataFrame]) -> pd.DataFrame:
@@ -22,37 +28,119 @@ def concat_sheets(sheets: dict[str, pd.DataFrame]) -> pd.DataFrame:
     return pd.concat(sheets.values(), ignore_index=True)
 
 
-def summarize(df: pd.DataFrame) -> dict[str, object]:
+def read_excel(path: Path, columns: dict[str, str]) -> pd.DataFrame:
+    """Read every sheet of an Excel file, codes as text."""
+    return concat_sheets(
+        pd.read_excel(path, sheet_name=None, dtype=text_dtypes(columns))
+    )
+
+
+def read_csv(path: Path, columns: dict[str, str]) -> pd.DataFrame:
+    """Read a CSV file, codes as text."""
+    return pd.read_csv(path, dtype=text_dtypes(columns))
+
+
+def read_postgres(query: str, dsn: str) -> pd.DataFrame:
+    """Run one SELECT on PostgreSQL and return its rows."""
+    with psycopg.connect(dsn) as connection, connection.cursor() as cursor:
+        cursor.execute(query)
+        names = [column.name for column in cursor.description]
+        return pd.DataFrame(cursor.fetchall(), columns=names)
+
+
+def read_source(dataset: dict[str, Any]) -> pd.DataFrame:
+    """Read the shop's data from the source named in dataset.toml."""
+    source, columns = dataset["source"], dataset["columns"]
+    if source["type"] == "postgres":
+        dsn = os.environ.get("DATABASE_URL")  # never written in the repository
+        if not dsn:
+            raise SystemExit("Set DATABASE_URL, e.g. postgresql://user@host/shop")
+        return read_postgres(source["query"], dsn)
+    path = ROOT / source["path"]
+    if source["type"] == "excel":
+        return read_excel(path, columns)
+    return read_csv(path, columns)
+
+
+def whole_numbers(values: pd.Series) -> pd.Series:
+    """Numbers without decimals; text or 1.5 becomes missing."""
+    numbers = pd.to_numeric(values, errors="coerce")
+    return numbers.where(numbers == numbers.round()).astype("Int64")
+
+
+def to_dates(values: pd.Series, date_format: str | None) -> pd.Series:
+    """Dates without time zone; unreadable dates become missing."""
+    dates = pd.to_datetime(values, format=date_format, errors="coerce")
+    if dates.dt.tz is not None:
+        dates = dates.dt.tz_convert(None)  # UTC, as Spark expects plain timestamps
+    return dates
+
+
+def to_standard(
+    df: pd.DataFrame, columns: dict[str, str], date_format: str | None = None
+) -> pd.DataFrame:
+    """Shop columns -> standard columns; bad values become missing, not errors.
+
+    The ETL then removes rows with a missing required value and counts them.
+    """
+    absent = [name for name in columns.values() if name not in df.columns]
+    if absent:
+        raise ValueError(f"Columns not found in the data: {absent}")
+    shop = {
+        name: df[columns[name]] if name in columns else None
+        for name in STANDARD_COLUMNS
+    }
+    out = pd.DataFrame(index=df.index)
+    for name in TEXT_COLUMNS:
+        out[name] = pd.Series(shop[name], index=df.index, dtype="string").str.strip()
+    out["quantity"] = whole_numbers(pd.Series(shop["quantity"], index=df.index))
+    out["invoice_date"] = to_dates(
+        pd.Series(shop["invoice_date"], index=df.index), date_format
+    )
+    out["price"] = pd.to_numeric(
+        pd.Series(shop["price"], index=df.index), errors="coerce"
+    )
+    out["customer_id"] = pd.to_numeric(
+        pd.Series(shop["customer_id"], index=df.index), errors="coerce"
+    )
+    out = out.replace({"": pd.NA})  # empty text is missing too
+    return out[STANDARD_COLUMNS]
+
+
+def write_parquet(df: pd.DataFrame, dest: Path) -> None:
+    """Write the standard table; Spark cannot read nanosecond timestamps."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    df.to_parquet(dest, index=False, coerce_timestamps="us")
+
+
+def summarize(df: pd.DataFrame, cancellation_prefix: str) -> dict[str, object]:
     """Count rows, cancellations, missing customers and exact duplicates."""
     return {
         "rows": len(df),
-        "cancellations": int(df["Invoice"].str.startswith("C", na=False).sum()),
-        "missing_customers": int(df["Customer ID"].isna().sum()),
+        "cancellations": int(
+            df["invoice"].str.startswith(cancellation_prefix).fillna(False).sum()
+        ),
+        "missing_customers": int(df["customer_id"].isna().sum()),
         "duplicate_rows": int(df.duplicated().sum()),
-        "first_date": df["InvoiceDate"].min(),
-        "last_date": df["InvoiceDate"].max(),
+        "first_date": df["invoice_date"].min(),
+        "last_date": df["invoice_date"].max(),
     }
 
 
-def excel_to_parquet(src: Path, dest: Path) -> None:
-    """Convert the Excel file to one Parquet file."""
-    sheets = read_sheets(src)
-    for name, sheet in sheets.items():
-        print(f"Sheet {name!r}: {len(sheet):,} rows")
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    # Spark cannot read nanosecond timestamps (pandas default): write microseconds
-    concat_sheets(sheets).to_parquet(dest, index=False, coerce_timestamps="us")
-
-
 def main() -> None:
-    """Excel -> Parquet, then read the Parquet back and print a summary."""
-    excel_to_parquet(RAW_XLSX, RAW_PARQUET)
-    df = pd.read_parquet(RAW_PARQUET)  # read back: proves the file is usable
+    """Source -> standard Parquet, then read it back and print a summary."""
+    dataset = load_dataset()
+    print(f"Source: {dataset['source']['type']}")
+    df = to_standard(
+        read_source(dataset), dataset["columns"], dataset["source"].get("date_format")
+    )
+    write_parquet(df, RAW_PARQUET)
+    back = pd.read_parquet(RAW_PARQUET)  # read back: proves the file is usable
     print(
         f"Wrote {RAW_PARQUET.relative_to(ROOT)} ({RAW_PARQUET.stat().st_size:,} bytes)"
     )
-    print(df.dtypes.to_string())
-    for key, value in summarize(df).items():
+    prefix = dataset["cleaning"]["cancellation_prefix"]
+    for key, value in summarize(back, prefix).items():
         print(f"{key}: {value}")
 
 

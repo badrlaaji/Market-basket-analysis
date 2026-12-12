@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RAW_PARQUET = ROOT / "data" / "interim" / "raw.parquet"
 CLEAN_PARQUET = ROOT / "data" / "interim" / "clean.parquet"
 METRICS_JSON = ROOT / "data" / "interim" / "repurchase_metrics.json"
+QUALITY_JSON = ROOT / "data" / "interim" / "quality.json"  # written by the ETL
 RULES_PARQUET = ROOT / "outputs" / "rules.parquet"
 SEGMENTS_PARQUET = ROOT / "outputs" / "segments.parquet"
 PRODUCTS_PARQUET = ROOT / "outputs" / "products.parquet"
@@ -80,6 +81,11 @@ def build_stats(
         "last_date": clean["invoice_date"].max().date().isoformat(),
         "model": model,
     }
+
+
+def read_quality(path: Path) -> dict | None:
+    """Rows removed by each cleaning rule (ETL report); None if not written yet."""
+    return json.loads(path.read_text()) if path.exists() else None
 
 
 def build_monthly_sales(clean: pd.DataFrame) -> pd.DataFrame:
@@ -176,6 +182,7 @@ def main() -> None:
     raw_rows = pq.read_metadata(RAW_PARQUET).num_rows  # no need to load the rows
     model = json.loads(METRICS_JSON.read_text())
     stats = build_stats(raw_rows, clean, rules, model)
+    stats["quality"] = read_quality(QUALITY_JSON)
     STATS_JSON.write_text(json.dumps(stats, indent=2))
     write_customer_card(clean)
 
