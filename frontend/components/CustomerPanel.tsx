@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import {
   formatDate,
+  formatCount,
   formatDaysAgo,
   formatInt,
   formatLift,
@@ -95,7 +96,7 @@ function CardBody({ card }: { card: CustomerCard }) {
           <dt>Spent (net)</dt>
           <dd>{formatPounds(card.monetary_net)}</dd>
           <dd className="note">
-            {formatInt(card.n_orders)} orders, {formatPounds(card.average_order)} each;{" "}
+            {formatCount(card.n_orders, "order")}, {formatPounds(card.average_order)} each;{" "}
             {formatPounds(card.spend_12m)} in the last 12 months
           </dd>
         </div>
@@ -114,7 +115,7 @@ function CardBody({ card }: { card: CustomerCard }) {
               {product.due && <span className="badge badge-alert">Due for reorder</span>}
             </span>
             <span className="code">
-              {formatInt(product.n_orders)} orders · {productRhythm(product)}
+              {formatCount(product.n_orders, "order")} · {productRhythm(product)}
             </span>
           </li>
         ))}
@@ -131,7 +132,7 @@ function CardBody({ card }: { card: CustomerCard }) {
               <li key={product.stock_code}>
                 <span>{productName(product.description)}</span>
                 <span className="code">
-                  {formatInt(product.n_orders)} orders, about every{" "}
+                  {formatCount(product.n_orders, "order")}, about every{" "}
                   {formatInt(Math.round(product.usual_gap_days))} days, none for{" "}
                   {formatInt(product.days_since)} days
                 </span>

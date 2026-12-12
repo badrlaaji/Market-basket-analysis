@@ -19,6 +19,7 @@ import {
   THRESHOLD_MIN,
   THRESHOLD_STEP,
   atRiskExportQuery,
+  WEEKLY_CALLS,
   atRiskQuery,
   segmentQuery,
   winBackSearch,
@@ -47,8 +48,7 @@ const LISTS: Record<CallGroup, { label: string; who: string; action: string }> =
   now: {
     label: "Call now",
     who: "ordered within the year but may stop buying",
-    action:
-      "Call the customers at the top of the list first, with a personal offer: they have the most money at stake.",
+    action: `Call the ${WEEKLY_CALLS} at the top of the list this week, with a personal offer: they have the most money at stake. The next ${WEEKLY_CALLS} next week.`,
   },
   lost: {
     label: "Lost",
@@ -58,7 +58,7 @@ const LISTS: Record<CallGroup, { label: string; who: string; action: string }> =
   },
   one_order: {
     label: "One order only",
-    who: "ordered once and never came back",
+    who: "ordered once, over 90 days ago, and never came back",
     action: "Offer a small discount on a second order: they never got the habit.",
   },
 };
@@ -149,7 +149,9 @@ export default function WinBackList({
   const segmentName = profiles.find((p) => p.segment === segment)?.segment_name;
   const who = segmentName ? `${segmentName} customers` : "customers";
   const rows = unfolded ? customers : customers.slice(0, FOLDED_ROWS);
-  const order = sort === "stake" ? "with the most money at stake" : "who spent the most";
+  // Lost customers all have 0 at stake: they are ranked by what they spent before
+  const order =
+    sort === "stake" && group !== "lost" ? "with the most money at stake" : "who spent the most";
 
   // Previous / Next walk the loaded list (a card opened from a link may not be in it)
   const openIndex = customers.findIndex((c) => c.customer_id === openId);
@@ -259,6 +261,15 @@ export default function WinBackList({
           <a className="button" href={`/api/at-risk/export${atRiskExportQuery(state)}`} download>
             <span aria-hidden="true">↓</span> Download the list (CSV)
           </a>
+          {group === "now" && (
+            <a
+              className="button"
+              href={`/api/at-risk/export${atRiskExportQuery(state, WEEKLY_CALLS)}`}
+              download
+            >
+              <span aria-hidden="true">↓</span> This week&apos;s {WEEKLY_CALLS} calls (CSV)
+            </a>
+          )}
         </div>
         {error && (
           <p className="error-text" role="alert">

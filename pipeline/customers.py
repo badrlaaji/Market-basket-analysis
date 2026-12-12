@@ -96,7 +96,7 @@ def build_customer_products(
     keys = ["customer_id", "stock_code"]
     products = (
         lines.groupby(["customer_id", "stock_code"])
-        .agg(n_orders=("invoice", "nunique"), last_bought=("day", "max"))
+        .agg(n_orders=("day", "nunique"), last_bought=("day", "max"))  # order days
         .join(median_gap(lines, keys).rename("usual_gap_days"))
         .reset_index()
         .sort_values(
@@ -127,19 +127,16 @@ def build_lost_products(
     """
     lines = known_lines(clean)
     keys = ["customer_id", "stock_code"]
-    # n_days for the habit (gaps between days); n_orders (invoices) for display,
-    # counted like customer_products so the card shows one number per product
+    # Order days, counted like customer_products: one number per product
     pairs = lines.groupby(keys).agg(
-        n_days=("day", "nunique"),
-        n_orders=("invoice", "nunique"),
-        last_bought=("day", "max"),
+        n_orders=("day", "nunique"), last_bought=("day", "max")
     )
     pairs["usual_gap_days"] = median_gap(lines, keys)
     last_order = lines.groupby("customer_id")["day"].max()
     pairs = pairs.reset_index()
     pairs["days_since"] = (pd.Timestamp(ref_date) - pairs["last_bought"]).dt.days
     lost = pairs[
-        (pairs["n_days"] >= min_orders)
+        (pairs["n_orders"] >= min_orders)
         & (pairs["days_since"] > factor * pairs["usual_gap_days"])
         & (pairs["customer_id"].map(last_order) > pairs["last_bought"])
     ]

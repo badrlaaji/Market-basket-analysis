@@ -8,6 +8,7 @@ import {
   formatPercent,
   productName,
 } from "@/lib/format";
+import { WEEKLY_CALLS } from "@/lib/queries";
 import type {
   AtRiskPage,
   CalibrationBin,
@@ -65,7 +66,8 @@ export function seasonalityInsight(months: Month[]): string {
 export function winBackInsight(page: AtRiskPage, threshold: number): string {
   return (
     `${formatInt(page.groups.now)} regular customers ordered within the year but have less ` +
-    `than a ${formatPercent(threshold, 0)} chance of ordering again. Worth a call this week.`
+    `than a ${formatPercent(threshold, 0)} chance of ordering again. ` +
+    `Start with the ${WEEKLY_CALLS} with the most at stake this week.`
   );
 }
 

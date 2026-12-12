@@ -29,9 +29,11 @@ AT_RISK_CSV = {
     "monetary_net": "spent_net",
     "monetary": "spent_gross",
 }
-AT_RISK_SORTS = {"spend": "monetary_net", "stake": "stake"}  # sort -> column
+# sort -> columns; ties (lost customers all have 0 at stake) by net spend
+AT_RISK_SORTS = {"spend": ["monetary_net"], "stake": ["stake", "monetary_net"]}
 # Win back lists: who to call now, who is already gone, who never came back
 LOST_AFTER_DAYS = 365  # no order for a year: lost, a reactivation campaign
+NEW_CUSTOMER_DAYS = 90  # a first order this recent is not a lost habit yet
 CALL_GROUPS = ["now", "lost", "one_order"]
 # Customer card
 OVERDUE_FACTOR = 1.5  # overdue: last order more than 1.5 x the usual gap ago
@@ -358,7 +360,8 @@ def at_risk(
     cancellations) and orders, and how many fall in each call group (for the tabs).
     """
     risky = in_segment(scores, segment)
-    risky = risky[risky["proba_90d"] < threshold]
+    new = (risky["call_group"] == "one_order") & (risky["recency"] < NEW_CUSTOMER_DAYS)
+    risky = risky[(risky["proba_90d"] < threshold) & ~new]
     counts = risky["call_group"].value_counts()
     groups = {name: int(counts.get(name, 0)) for name in CALL_GROUPS}
     if group is not None:
@@ -506,8 +509,9 @@ def customer_card(data: dict[str, Any], customer_id: int) -> dict[str, Any] | No
             ["monetary", "monetary_net", "stake", "recency", "risk_decile"]
         ].to_dict(),
         "risk_level": RISK_LEVELS[int(score["risk_decile"])],
-        "n_orders": int(score["frequency"]),
-        "average_order": float(score["monetary_net"] / score["frequency"]),
+        # An order is an order day: two invoices the same day are one visit
+        "n_orders": int(profile["n_order_days"]),
+        "average_order": float(score["monetary_net"] / profile["n_order_days"]),
         "country": profile["country"],
         "first_order": profile["first_order"],
         "n_order_days": int(profile["n_order_days"]),

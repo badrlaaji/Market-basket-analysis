@@ -113,3 +113,16 @@ def test_customer_spend_by_year_and_season() -> None:
         0.0,
         0.0,
     ]
+
+
+def test_customer_products_count_order_days() -> None:
+    """Two invoices of the same product on the same day are one order."""
+    rows = [
+        ("1", "A", datetime(2011, 1, 1, 9), 1.0, "Spain"),
+        ("2", "A", datetime(2011, 1, 1, 15), 1.0, "Spain"),
+        ("3", "A", datetime(2011, 1, 11, 9), 1.0, "Spain"),
+    ]
+    columns = ["invoice", "stock_code", "invoice_date", "customer_id", "country"]
+    lines = pd.DataFrame(rows, columns=columns).assign(quantity=1, price=10.0)
+    products = build_customer_products(lines)
+    assert products["n_orders"].tolist() == [2]

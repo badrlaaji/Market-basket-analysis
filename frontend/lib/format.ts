@@ -21,6 +21,11 @@ export function formatInt(value: number): string {
   return integer.format(value);
 }
 
+/** "1 order", "2 orders": a count with its noun. */
+export function formatCount(value: number, noun: string): string {
+  return `${formatInt(value)} ${noun}${value === 1 ? "" : "s"}`;
+}
+
 /** 1234.5 → "£1,235". */
 export function formatPounds(value: number): string {
   return pounds.format(value);

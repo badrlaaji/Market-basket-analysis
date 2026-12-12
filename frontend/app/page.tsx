@@ -112,7 +112,7 @@ export default async function ThisWeekPage() {
         <p className="lede-small">{seasonalityInsight(months)}</p>
         <RevenueChart months={months} />
         <p className="note">
-          Value of every order line kept after cleaning; cancelled orders are not subtracted.
+          Value of every order line kept after cleaning: cancelled orders are removed, partial returns are not subtracted.
           {partial.map((month) => (
             <span key={month.month}>
               {" "}
@@ -154,7 +154,7 @@ export default async function ThisWeekPage() {
       <p className="trust-strip">
         <span>{modelAnswer(model.metrics, model.calibration)}</span>
         <Link href="/model">
-          Can I trust these numbers? <span aria-hidden="true">→</span>
+          How the score was checked <span aria-hidden="true">→</span>
         </Link>
       </p>
     </main>

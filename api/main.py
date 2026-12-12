@@ -247,10 +247,12 @@ def export_at_risk(
     segment: Segment = None,
     sort: AtRiskSort = "spend",
     group: CallGroup | None = None,
+    top: Annotated[int | None, Query(ge=1)] = None,
 ) -> Response:
-    """Every customer matching the filters, as a CSV file (no limit)."""
+    """Customers matching the filters as a CSV file: all, or the first top (this week)."""
     scores = DATA["scores"]
-    _, customers = queries.at_risk(scores, threshold, len(scores), segment, sort, group)
+    limit = top or len(scores)
+    _, customers = queries.at_risk(scores, threshold, limit, segment, sort, group)
     return Response(
         queries.at_risk_csv(customers),
         media_type="text/csv",

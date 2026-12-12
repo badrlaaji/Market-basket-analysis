@@ -23,6 +23,7 @@ country = "Country"
 
 [cleaning]
 cancellation_prefix = "C"  # invoices starting with it are cancellations
+max_price_ratio = 20  # a price over 20 x the product's usual price is a typing error
 max_removed_share = 0.3  # stop the pipeline if more rows than this are removed
 # Codes that are not products (measured on the UCI data, step 2); upper-case
 non_product_codes = [

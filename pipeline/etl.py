@@ -22,6 +22,7 @@ CLEANING = load_dataset()["cleaning"]
 CANCELLATION_PREFIX = CLEANING["cancellation_prefix"]
 NON_PRODUCT_CODES = CLEANING["non_product_codes"]
 MAX_REMOVED_SHARE = CLEANING["max_removed_share"]
+MAX_PRICE_RATIO = CLEANING["max_price_ratio"]
 # A cancellation undoes the purchase with the same customer, product and units
 MATCH_KEYS = ["customer_id", "stock_code", "units", "match_rank"]
 
@@ -106,12 +107,21 @@ def cast_customer_id(df: DataFrame) -> DataFrame:
 
 
 # Order matters: duplicates first, so a doubled line cannot pair twice
+def drop_price_errors(df: DataFrame, max_ratio: float = MAX_PRICE_RATIO) -> DataFrame:
+    """Remove prices over max_ratio x the usual (median) price of the product."""
+    usual = df.groupBy("stock_code").agg(F.median("price").alias("usual_price"))
+    with_usual = df.join(usual, "stock_code")
+    kept = with_usual.filter(F.col("price") <= max_ratio * F.col("usual_price"))
+    return kept.select(df.columns)  # same columns and order as before
+
+
 CLEANING_STEPS = [
     drop_missing_required,
     drop_exact_duplicates,
     drop_cancelled_orders,
     drop_invalid_quantity_price,
     drop_non_products,
+    drop_price_errors,  # last: usual prices from real product lines only
 ]
 
 

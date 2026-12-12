@@ -139,12 +139,16 @@ export function atRiskQuery(
   return `?${params}`;
 }
 
-/** Same filters without the limit: every matching customer goes in the CSV file. */
-export function atRiskExportQuery(state: WinBackState): string {
+// Calls a small shop can make in a week: the "this week" download
+export const WEEKLY_CALLS = 25;
+
+/** Same filters; every matching customer in the CSV file, or only the first `top`. */
+export function atRiskExportQuery(state: WinBackState, top: number | null = null): string {
   const params = new URLSearchParams(
     atRiskQuery(state.threshold, state.segment, state.sort, state.group),
   );
   params.delete("top");
+  if (top !== null) params.set("top", String(top));
   return `?${params}`;
 }
 

@@ -15,6 +15,7 @@ from pipeline.etl import (
     drop_invalid_quantity_price,
     drop_missing_required,
     drop_non_products,
+    drop_price_errors,
     normalize_stock_code,
     quality_checks,
     removed_counts,
@@ -174,6 +175,21 @@ def test_drop_non_products(spark: SparkSession) -> None:
     assert codes(drop_non_products(raw_df(spark, rows))) == ["DCGS0058", "PADS"]
 
 
+def test_drop_price_errors(spark: SparkSession) -> None:
+    """A price over 20 x the usual price of the product is a typing error.
+
+    Measured case: a picnic basket usually at 5.95 sold 60 times at 649.50.
+    """
+    rows = [
+        raw_row(invoice="1", code="22502", price=5.95),
+        raw_row(invoice="2", code="22502", price=5.95),
+        raw_row(invoice="3", code="22502", price=6.50),  # normal variation
+        raw_row(invoice="4", code="22502", price=649.50),  # 109 x usual price
+        raw_row(invoice="5", code="85123A", price=2.55),
+    ]
+    assert invoices(drop_price_errors(raw_df(spark, rows))) == ["1", "2", "3", "5"]
+
+
 def test_drop_exact_duplicates(spark: SparkSession) -> None:
     """Only rows identical on every column are merged."""
     rows = [raw_row(), raw_row(), raw_row(quantity=12)]
@@ -226,6 +242,7 @@ def test_removed_counts_per_rule(spark: SparkSession) -> None:
         "drop_cancelled_orders": 0,
         "drop_invalid_quantity_price": 0,
         "drop_non_products": 1,
+        "drop_price_errors": 0,
     }
 
 

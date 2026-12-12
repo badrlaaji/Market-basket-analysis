@@ -86,7 +86,7 @@ CUSTOMER_PROFILES = pd.DataFrame(
         "customer_id": [101, 102, 103, 104, 105, 106],
         "country": ["United Kingdom", "France", "Spain", "EIRE", "Germany", "Spain"],
         "first_order": ["2010-01-04"] * 6,
-        "n_order_days": [10, 1, 2, 1, 8, 6],
+        "n_order_days": [10, 1, 2, 1, 6, 6],  # 105: 8 invoices on 6 days
         "usual_gap_days": [4.0, None, 100.0, None, 20.0, 15.0],
         "spend_12m": [500.0, 300.0, 0.0, 0.0, 400.0, 50.0],
         "spend_prev_12m": [0.0, 0.0, 800.0, 100.0, 600.0, 40.0],
@@ -506,17 +506,18 @@ def test_at_risk_returns_recency_and_stake(client: TestClient) -> None:
 def test_at_risk_sort_by_stake(client: TestClient) -> None:
     """101 spent more than 102 but will likely come back (0.9): less at stake.
 
-    103 and 104 bought nothing in the last 12 months: nothing left at stake.
+    103 and 104 bought nothing in the last 12 months: nothing left at stake,
+    so the one who spent more (104: 100 against 0) comes first.
     """
     body = client.get("/at-risk?threshold=1&sort=stake").json()
-    # stakes: 102 240, 105 160, 101 50, 106 37.5, 103 0, 104 0
+    # stakes: 102 240, 105 160, 101 50, 106 37.5, 104 0, 103 0
     assert [c["customer_id"] for c in body["customers"]] == [
         102,
         105,
         101,
         106,
-        103,
         104,
+        103,
     ]
     assert [c["stake"] for c in body["customers"]] == pytest.approx(
         [240.0, 160.0, 50.0, 37.5, 0.0, 0.0]
@@ -551,8 +552,8 @@ def test_at_risk_export_csv(client: TestClient) -> None:
         "105",
         "101",
         "106",
-        "103",
         "104",
+        "103",
     ]
 
 
@@ -599,7 +600,9 @@ def test_customer_card_regular_customer(client: TestClient) -> None:
     assert (card["risk_decile"], card["risk_level"]) == (9, "low")
     assert card["stake"] == pytest.approx(160.0)  # 400 in 12 months x (1 - 0.6)
     assert (card["spend_12m"], card["spend_prev_12m"]) == (400.0, 600.0)
-    assert card["average_order"] == pytest.approx(900.0 / 8)
+    # An order is an order day, as in "One order day" and the reasons
+    assert card["n_orders"] == 6
+    assert card["average_order"] == pytest.approx(900.0 / 6)
 
 
 def test_customer_card_products_lost_and_offers(client: TestClient) -> None:
@@ -730,3 +733,43 @@ def test_stake_and_group_use_the_customer_profiles() -> None:
     out = queries.add_stake_and_recency(scores, segments, profiles)
     assert out["call_group"].tolist() == ["one_order", "now"]
     assert out["stake"].tolist() == pytest.approx([80.0, 20.0])
+
+
+def risk_table(**columns: list) -> pd.DataFrame:
+    """Scores as add_stake_and_recency returns them, 3 customers by default."""
+    table = {
+        "customer_id": [1, 2, 3],
+        "proba_90d": [0.1, 0.1, 0.1],
+        "monetary_net": [10.0, 300.0, 50.0],
+        "frequency": [1, 1, 1],
+        "recency": [400, 400, 400],
+        "stake": [0.0, 0.0, 0.0],
+        "call_group": ["lost", "lost", "lost"],
+    }
+    return pd.DataFrame(table | columns)
+
+
+def test_stake_ties_sorted_by_spend() -> None:
+    """Lost customers all have 0 at stake: the biggest past spenders first."""
+    _, rows = queries.at_risk(risk_table(), 0.3, 10, sort="stake", group="lost")
+    assert rows["customer_id"].tolist() == [2, 3, 1]
+
+
+def test_new_customers_left_out_of_the_lists() -> None:
+    """A first order 3 days ago is not a lost habit: in no list, in no count."""
+    scores = risk_table(
+        recency=[3, 200, 3],
+        stake=[5.0, 6.0, 7.0],
+        call_group=["one_order", "one_order", "now"],
+    )
+    totals, rows = queries.at_risk(scores, 0.3, 10, sort="stake")
+    assert rows["customer_id"].tolist() == [3, 2]
+    assert totals["groups"] == {"now": 1, "lost": 0, "one_order": 1}
+    assert totals["total"] == 2
+
+
+def test_at_risk_export_this_weeks_calls(client: TestClient) -> None:
+    """top keeps the first rows only: the calls of this week."""
+    lines = client.get("/at-risk/export?threshold=1&sort=stake&top=2").text.splitlines()
+    assert [line.split(",")[0] for line in lines[1:]] == ["102", "105"]
+    assert client.get("/at-risk/export?top=0").status_code == 422

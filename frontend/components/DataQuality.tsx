@@ -8,6 +8,7 @@ const RULES: Record<string, string> = {
   drop_cancelled_orders: "Cancelled orders (the cancellation and the order it undoes)",
   drop_invalid_quantity_price: "Quantity or price zero or below",
   drop_non_products: "Postage, fees, vouchers and other non-products",
+  drop_price_errors: "Price over 20 times the usual price of the product",
 };
 
 /** What happened to the shop's rows before any number was computed. */
