@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 
 from pipeline.customers import (
+    build_customer_orders,
     build_customer_products,
     build_customer_profiles,
     build_lost_products,
@@ -126,3 +127,25 @@ def test_customer_products_count_order_days() -> None:
     lines = pd.DataFrame(rows, columns=columns).assign(quantity=1, price=10.0)
     products = build_customer_products(lines)
     assert products["n_orders"].tolist() == [2]
+
+
+def test_customer_orders_one_row_per_day() -> None:
+    """Two invoices on one day are one order; unknown customers are left out."""
+    clean = pd.DataFrame(
+        {
+            "customer_id": [1.0, 1.0, 1.0, None],
+            "invoice_date": pd.to_datetime(
+                ["2011-01-03 09:00", "2011-01-03 17:00"]
+                + ["2011-02-01 00:00", "2011-02-01 00:00"]
+            ),
+            "quantity": [2, 1, 3, 9],
+            "price": [5.0, 1.0, 2.0, 9.0],
+            "country": ["France"] * 4,
+        }
+    )
+    orders = build_customer_orders(clean)
+    assert orders.to_dict("list") == {
+        "customer_id": [1, 1],
+        "day": ["2011-01-03", "2011-02-01"],
+        "amount": [11.0, 6.0],
+    }

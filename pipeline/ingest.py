@@ -4,6 +4,7 @@ dataset.toml says where the data is and what its columns are called.
 """
 
 import os
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +13,8 @@ import psycopg
 
 from pipeline.dataset import ROOT, STANDARD_COLUMNS, load_dataset
 
-RAW_PARQUET = ROOT / "data" / "interim" / "raw.parquet"
+INTERIM = ROOT / "data" / "interim"
+RAW_PARQUET = INTERIM / "raw.parquet"
 # Codes mix numbers and text (489434, C489449; 4 descriptions are numbers):
 # read them as text, else Parquet fails and "00012" would lose its zeros
 TEXT_COLUMNS = ["invoice", "stock_code", "description", "country"]
@@ -40,12 +42,29 @@ def read_csv(path: Path, columns: dict[str, str]) -> pd.DataFrame:
     return pd.read_csv(path, dtype=text_dtypes(columns))
 
 
-def read_postgres(query: str, dsn: str) -> pd.DataFrame:
-    """Run one SELECT on PostgreSQL and return its rows."""
-    with psycopg.connect(dsn) as connection, connection.cursor() as cursor:
-        cursor.execute(query)
-        names = [column.name for column in cursor.description]
-        return pd.DataFrame(cursor.fetchall(), columns=names)
+def read_postgres(query: str, dsn: str, columns: dict[str, str]) -> pd.DataFrame:
+    """Run one SELECT on PostgreSQL and return its rows, codes as text.
+
+    The rows go through a temporary CSV file: 1 million rows as Python objects
+    would need several times more memory.
+    """
+    copy_query = (
+        f"COPY ({query.strip().rstrip(';')}) TO STDOUT WITH (FORMAT csv, HEADER)"
+    )
+    INTERIM.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryFile(dir=INTERIM) as file:
+        # In UTC: summer and winter time in one column would not be readable
+        with (
+            psycopg.connect(dsn, options="-c timezone=UTC") as connection,
+            connection.cursor().copy(copy_query) as copy,
+        ):
+            for block in copy:
+                file.write(block)
+        file.seek(0)
+        # Only an empty cell is missing: a product may be called "NA"
+        return pd.read_csv(
+            file, dtype=text_dtypes(columns), keep_default_na=False, na_values=[""]
+        )
 
 
 def read_source(dataset: dict[str, Any]) -> pd.DataFrame:
@@ -54,8 +73,8 @@ def read_source(dataset: dict[str, Any]) -> pd.DataFrame:
     if source["type"] == "postgres":
         dsn = os.environ.get("DATABASE_URL")  # never written in the repository
         if not dsn:
-            raise SystemExit("Set DATABASE_URL, e.g. postgresql://user@host/shop")
-        return read_postgres(source["query"], dsn)
+            raise SystemExit("Set DATABASE_URL: see infra/make_env.sh")
+        return read_postgres(source["query"], dsn, columns)
     path = ROOT / source["path"]
     if source["type"] == "excel":
         return read_excel(path, columns)
@@ -69,8 +88,8 @@ def whole_numbers(values: pd.Series) -> pd.Series:
 
 
 def to_dates(values: pd.Series, date_format: str | None) -> pd.Series:
-    """Dates without time zone; unreadable dates become missing."""
-    dates = pd.to_datetime(values, format=date_format, errors="coerce")
+    """Dates without time zone (ISO unless a format is given); unreadable: missing."""
+    dates = pd.to_datetime(values, format=date_format or "ISO8601", errors="coerce")
     if dates.dt.tz is not None:
         dates = dates.dt.tz_convert(None)  # UTC, as Spark expects plain timestamps
     return dates

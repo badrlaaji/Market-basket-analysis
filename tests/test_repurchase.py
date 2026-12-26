@@ -21,6 +21,7 @@ from ml.repurchase import (
     recency_baseline,
     score_customers,
     score_date,
+    split_dates,
     thin_curve,
     train_model,
 )
@@ -204,3 +205,8 @@ def test_importances_sorted_and_sum_to_one() -> None:
     values = [row["importance"] for row in ranked]
     assert values == sorted(values, reverse=True)
     assert sum(values) == pytest.approx(1.0, abs=1e-6)
+
+
+def test_split_dates_follow_the_data() -> None:
+    """Last sale on 2011-12-09 (scored the day after): the dates used so far."""
+    assert split_dates(date(2011, 12, 10)) == (date(2011, 6, 12), date(2011, 9, 10))

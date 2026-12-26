@@ -1,14 +1,40 @@
-# Web app + API. From the repository root:
+# Web app + API + database. From the repository root:
+#   infra/make_env.sh                                        (once: random passwords)
 #   docker compose -f infra/docker-compose.yml up -d --build
 # Relative paths are resolved from this folder (infra/).
 name: market-basket-analysis
 
 services:
+  db:
+    image: postgres:18.7-alpine
+    environment: # from infra/.env, never from this file
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run infra/make_env.sh first}
+      READER_PASSWORD: ${READER_PASSWORD:?run infra/make_env.sh first}
+      LOADER_PASSWORD: ${LOADER_PASSWORD:?run infra/make_env.sh first}
+      APP_PASSWORD: ${APP_PASSWORD:?run infra/make_env.sh first}
+    volumes:
+      - db-data:/var/lib/postgresql
+      - ./db:/db:ro
+      - ./db/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+    ports:
+      - "127.0.0.1:5433:5432" # this computer only: the pipeline runs outside Docker
+    healthcheck: # -h: the first start also runs a private server, on a socket only
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "shop_results"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+      start_interval: 1s
+    restart: unless-stopped
+
   api:
     build: ../api
     image: mba-api
-    volumes:
-      - ../outputs:/app/outputs:ro # pipeline outputs, read-only
+    environment:
+      RESULTS_URL: postgresql://results_app:${APP_PASSWORD}@db:5432/shop_results
+    depends_on:
+      db:
+        condition: service_healthy
     expose:
       - "8000" # internal network only: no "ports", so the host cannot reach it
     healthcheck:
@@ -36,3 +62,6 @@ services:
       api:
         condition: service_healthy # start once the API answers /health
     restart: unless-stopped
+
+volumes:
+  db-data: # sales, results and the merchant's actions: survives "down"

@@ -2,24 +2,28 @@
 # Change this file (not the code) to plug in another shop.
 
 [source]
-type = "excel"  # excel | csv | postgres
-path = "data/raw/online_retail_II.xlsx"  # excel and csv only, from the repository root
-# postgres only: the query; the connection string comes from the DATABASE_URL variable
-# query = "SELECT invoice_no, product_code, product_name, qty, sold_at, unit_price, client_id, country FROM sales"
+type = "postgres"  # postgres | excel | csv
+# postgres: the query; the connection string comes from the DATABASE_URL variable
+query = """
+SELECT invoice_no, product_code, product_name, qty, sold_at, unit_price, client_id, country
+FROM sales
+"""
+# excel and csv: the file, from the repository root, instead of the query
+# path = "data/raw/sales.csv"
 # date_format = "%d/%m/%Y %H:%M"  # only if the dates are text in another format than ISO
 
 # Standard name = column name in the shop's data.
 # Required: invoice, stock_code, quantity, invoice_date, price.
 # Optional: description, customer_id (without it, only "Sell more" works), country.
 [columns]
-invoice = "Invoice"
-stock_code = "StockCode"
-description = "Description"
-quantity = "Quantity"
-invoice_date = "InvoiceDate"
-price = "Price"
-customer_id = "Customer ID"
-country = "Country"
+invoice = "invoice_no"
+stock_code = "product_code"
+description = "product_name"
+quantity = "qty"
+invoice_date = "sold_at"
+price = "unit_price"
+customer_id = "client_id"
+country = "country"
 
 [cleaning]
 cancellation_prefix = "C"  # invoices starting with it are cancellations

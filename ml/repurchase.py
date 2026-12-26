@@ -32,8 +32,6 @@ MODEL_REPORT_JSON = ROOT / "outputs" / "model_report.json"
 
 # Out-of-time validation: test on the last 90 days, train on the 90 days before
 HORIZON_DAYS = 90
-TEST_DATE = date(2011, 9, 10)  # T = last invoice date - 90 days
-TRAIN_DATE = TEST_DATE - timedelta(days=HORIZON_DAYS)  # 2011-06-12
 COLUMNS = ["invoice", "stock_code", "quantity", "invoice_date", "price", "customer_id"]
 FEATURES = [
     "recency",  # days since the last purchase
@@ -200,6 +198,13 @@ def score_date(df: pd.DataFrame) -> date:
     return df["invoice_date"].max().date() + timedelta(days=1)
 
 
+def split_dates(ref_date: date) -> tuple[date, date]:
+    """Training and test dates: the last 90 days are the test period, computed from the data."""
+    last_day = ref_date - timedelta(days=1)
+    test_date = last_day - timedelta(days=HORIZON_DAYS)
+    return test_date - timedelta(days=HORIZON_DAYS), test_date
+
+
 def cancelled_amounts(cancellations: pd.DataFrame) -> pd.Series:
     """Cancelled amount per customer (negative), from the ETL's unpaired cancellations."""
     return cancellations.groupby("customer_id")["amount"].sum()
@@ -241,8 +246,10 @@ def main() -> None:
     """Train at T - 90 days, test at T, then score every customer today."""
     start = time.perf_counter()
     df = load_transactions()
-    train = build_dataset(df, TRAIN_DATE)
-    test = build_dataset(df, TEST_DATE)
+    ref_date = score_date(df)
+    train_date, test_date = split_dates(ref_date)
+    train = build_dataset(df, train_date)
+    test = build_dataset(df, test_date)
     model = train_model(train)
     proba_test = predict(model, test)
     model_scores = evaluate(test["label"], proba_test)
@@ -251,7 +258,6 @@ def main() -> None:
     MODEL_REPORT_JSON.write_text(json.dumps(report, indent=2))
 
     # Final scoring with the validated model (no retraining on all the data)
-    ref_date = score_date(df)
     now = build_features(df, ref_date)
     segments = pd.read_parquet(SEGMENTS_PARQUET)
     cancelled = cancelled_amounts(pd.read_parquet(CANCELLATIONS_PARQUET))
@@ -260,8 +266,8 @@ def main() -> None:
     back = pd.read_parquet(SCORES_PARQUET)
 
     summary = {
-        "train_date": str(TRAIN_DATE),
-        "test_date": str(TEST_DATE),
+        "train_date": str(train_date),
+        "test_date": str(test_date),
         "score_date": str(ref_date),
         "horizon_days": HORIZON_DAYS,
         "n_train": len(train),

@@ -1,8 +1,9 @@
-"""Small outputs for the API.
+"""Small outputs for the results database.
 
 outputs/products.parquet, outputs/stats.json, outputs/monthly_sales.parquet,
 outputs/segment_top_products.parquet, and the customer card files
-(customer_profiles, customer_products, lost_products: see customers.py)
+(customer_profiles, customer_products, lost_products, customer_orders:
+see customers.py), and customers.parquet with the call lists (see calls.py)
 """
 
 import json
@@ -11,7 +12,7 @@ from pathlib import Path
 import pandas as pd
 import pyarrow.parquet as pq
 
-from pipeline import customers
+from pipeline import calls, customers
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW_PARQUET = ROOT / "data" / "interim" / "raw.parquet"
@@ -27,6 +28,9 @@ TOP_PRODUCTS_PARQUET = ROOT / "outputs" / "segment_top_products.parquet"
 CUSTOMER_PROFILES_PARQUET = ROOT / "outputs" / "customer_profiles.parquet"
 CUSTOMER_PRODUCTS_PARQUET = ROOT / "outputs" / "customer_products.parquet"
 LOST_PRODUCTS_PARQUET = ROOT / "outputs" / "lost_products.parquet"
+CUSTOMER_ORDERS_PARQUET = ROOT / "outputs" / "customer_orders.parquet"
+SCORES_PARQUET = ROOT / "outputs" / "repurchase_scores.parquet"
+CUSTOMERS_PARQUET = ROOT / "outputs" / "customers.parquet"
 COLUMNS = ["invoice", "stock_code", "description", "invoice_date", "customer_id"]
 COLUMNS += ["quantity", "price", "country"]
 PRODUCT_COLUMNS = ["stock_code", "description", "n_invoices", "in_rules"]
@@ -154,6 +158,8 @@ def write_customer_card(clean: pd.DataFrame) -> None:
     ref_date = customers.reference_date(clean)
     lost = customers.build_lost_products(clean, ref_date)
     lost.to_parquet(LOST_PRODUCTS_PARQUET, index=False)
+    orders = customers.build_customer_orders(clean)
+    orders.to_parquet(CUSTOMER_ORDERS_PARQUET, index=False)
     rhythm = profiles["usual_gap_days"].notna()
     print(
         f"Wrote {CUSTOMER_PROFILES_PARQUET.relative_to(ROOT)}: {len(profiles):,} customers"
@@ -166,6 +172,18 @@ def write_customer_card(clean: pd.DataFrame) -> None:
     n_lost = lost["customer_id"].nunique()
     print(f"Wrote {LOST_PRODUCTS_PARQUET.relative_to(ROOT)}: {len(lost):,} rows")
     print(f"  customers with a lost product: {n_lost:,}")
+
+
+def write_customers() -> None:
+    """One row per customer, with the call lists."""
+    table = calls.build_customers(
+        pd.read_parquet(SEGMENTS_PARQUET).astype({"customer_id": "int64"}),
+        pd.read_parquet(SCORES_PARQUET),
+        pd.read_parquet(CUSTOMER_PROFILES_PARQUET),
+    )
+    table.to_parquet(CUSTOMERS_PARQUET, index=False)
+    print(f"Wrote {CUSTOMERS_PARQUET.relative_to(ROOT)}: {len(table):,} customers")
+    print(table["call_list"].value_counts().to_string())
 
 
 def main() -> None:
@@ -185,6 +203,7 @@ def main() -> None:
     stats["quality"] = read_quality(QUALITY_JSON)
     STATS_JSON.write_text(json.dumps(stats, indent=2))
     write_customer_card(clean)
+    write_customers()
 
     products = pd.read_parquet(PRODUCTS_PARQUET)
     print(f"Wrote {PRODUCTS_PARQUET.relative_to(ROOT)}: {len(products):,} products")

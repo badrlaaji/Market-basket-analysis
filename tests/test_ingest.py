@@ -1,7 +1,6 @@
 """Tests for pipeline.dataset and pipeline.ingest on tiny fabricated data."""
 
 from pathlib import Path
-from typing import ClassVar, Self
 
 import pandas as pd
 import pyarrow as pa
@@ -10,9 +9,17 @@ import pytest
 
 from pipeline import ingest
 from pipeline.dataset import STANDARD_COLUMNS, check_dataset, load_dataset
-from pipeline.ingest import read_csv, read_excel, read_postgres, summarize, to_standard
+from pipeline.ingest import (
+    read_csv,
+    read_excel,
+    read_postgres,
+    summarize,
+    to_dates,
+    to_standard,
+)
+from scripts.seed_source import UCI_COLUMNS
+from tests.database import database_url
 
-UCI_COLUMNS = load_dataset()["columns"]  # the repository's dataset.toml
 SHOP_COLUMNS = {  # another shop, other column names, no country
     "invoice": "invoice_no",
     "stock_code": "product_code",
@@ -31,10 +38,11 @@ def dataset(**changes: object) -> dict:
 
 
 def test_repository_dataset_is_valid() -> None:
-    """dataset.toml describes the UCI Excel file with every standard column."""
-    uci = load_dataset()
-    assert uci["source"]["type"] == "excel"
-    assert sorted(uci["columns"]) == sorted(STANDARD_COLUMNS)
+    """dataset.toml reads the sales table, with every standard column in the query."""
+    shop = load_dataset()
+    assert shop["source"]["type"] == "postgres"
+    assert sorted(shop["columns"]) == sorted(STANDARD_COLUMNS)
+    assert all(name in shop["source"]["query"] for name in shop["columns"].values())
 
 
 def test_check_dataset_rejects_missing_required_column() -> None:
@@ -114,51 +122,29 @@ def test_to_standard_names_the_missing_shop_column() -> None:
         to_standard(raw, SHOP_COLUMNS)
 
 
-def test_read_postgres_builds_a_dataframe(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Rows and column names come from the cursor; the connection is closed."""
-    calls = {}
+def test_read_postgres_keeps_text_and_empty_values() -> None:
+    """The query is streamed as CSV: codes stay text, NULL is missing, "NA" is not."""
+    url = database_url()
+    query = """
+        SELECT * FROM (VALUES
+            ('00012', 'NA', 6, timestamp '2011-12-09 12:50:00', 2.5::float8, 17850),
+            ('C0013', 'MUG, "BIG"', -2, timestamp '2011-12-09 00:00:00', 1.0, NULL)
+        ) AS sales (invoice_no, product_name, qty, sold_at, unit_price, client_id)
+    """
+    columns = {"invoice": "invoice_no", "description": "product_name"}
+    df = read_postgres(query, url, columns)
+    assert df["invoice_no"].tolist() == ["00012", "C0013"]
+    assert df["product_name"].tolist() == ["NA", 'MUG, "BIG"']
+    assert df["qty"].tolist() == [6, -2]
+    assert df["client_id"].isna().tolist() == [False, True]
+    dates = pd.to_datetime(df["sold_at"])
+    assert dates.max() == pd.Timestamp("2011-12-09 12:50:00")
 
-    class Column:
-        def __init__(self, name: str) -> None:
-            self.name = name
 
-    class FakeCursor:
-        description: ClassVar = [Column("invoice_no"), Column("qty")]
-
-        def __enter__(self) -> Self:
-            return self
-
-        def __exit__(self, *args: object) -> None:
-            calls["cursor_closed"] = True
-
-        def execute(self, query: str) -> None:
-            calls["query"] = query
-
-        def fetchall(self) -> list[tuple]:
-            return [("00012", 6), ("00013", 2)]
-
-    class FakeConnection:
-        def __enter__(self) -> Self:
-            return self
-
-        def __exit__(self, *args: object) -> None:
-            calls["connection_closed"] = True
-
-        def cursor(self) -> FakeCursor:
-            return FakeCursor()
-
-    def fake_connect(dsn: str) -> FakeConnection:
-        calls["dsn"] = dsn
-        return FakeConnection()
-
-    monkeypatch.setattr(ingest.psycopg, "connect", fake_connect)
-
-    df = read_postgres("SELECT invoice_no, qty FROM sales", "postgresql://shop")
-
-    assert df.to_dict("list") == {"invoice_no": ["00012", "00013"], "qty": [6, 2]}
-    assert calls["query"] == "SELECT invoice_no, qty FROM sales"
-    assert calls["dsn"] == "postgresql://shop"
-    assert calls["cursor_closed"] and calls["connection_closed"]
+def test_dates_with_and_without_seconds_fractions() -> None:
+    """Databases print "12:50:00" and "12:50:00.25" in the same column."""
+    dates = to_dates(pd.Series(["2011-12-09 12:50:00", "2011-12-09 12:50:00.25"]), None)
+    assert dates.notna().all()
 
 
 def test_postgres_source_needs_database_url(monkeypatch: pytest.MonkeyPatch) -> None:

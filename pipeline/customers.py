@@ -1,7 +1,8 @@
 """Customer card: rhythm, favourite products and lost products of each customer.
 
 Written by export.py: outputs/customer_profiles.parquet,
-outputs/customer_products.parquet, outputs/lost_products.parquet.
+outputs/customer_products.parquet, outputs/lost_products.parquet,
+outputs/customer_orders.parquet.
 Rules, not machine learning: each figure can be checked by hand.
 """
 
@@ -82,6 +83,14 @@ def build_customer_profiles(clean: pd.DataFrame) -> pd.DataFrame:
         ["spend_12m", "spend_prev_12m"]
     ].fillna(0.0)  # no order in the period: nothing spent
     return profiles.rename_axis("customer_id").reset_index()
+
+
+def build_customer_orders(clean: pd.DataFrame) -> pd.DataFrame:
+    """Amount per customer and order day: the rhythm drawn on the screen."""
+    lines = known_lines(clean)
+    lines["amount"] = lines["quantity"] * lines["price"]
+    orders = lines.groupby(["customer_id", "day"])["amount"].sum().reset_index()
+    return orders.assign(day=orders["day"].dt.strftime("%Y-%m-%d"))
 
 
 def build_customer_products(
