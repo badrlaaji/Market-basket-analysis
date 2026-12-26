@@ -253,8 +253,7 @@ export type CustomerCard = {
   overdue: boolean | null; // last order > 1.5 × usual gap ago
   rough_rhythm: boolean; // fewer than 4 order days
   proba_90d: number;
-  risk_decile: number; // 1 = lowest tenth of the scores
-  risk_level: RiskLevel;
+  risk_level: RiskLevel; // chance under 30 %, 60 %, or more
   monetary: number;
   monetary_net: number;
   stake: number;

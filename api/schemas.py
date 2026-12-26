@@ -1,18 +1,27 @@
 """Pydantic schemas: the /recommend body and every response of the API."""
 
+from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 MAX_BASKET = 50  # products per basket
 MAX_K = 20  # recommendations per request
 
 
 class Health(BaseModel):
-    status: str
+    status: Literal["ok", "empty"]  # empty: no pipeline run yet
+    as_of: str | None  # day after the last sale
     rules: int
     products: int
     customers: int
+
+
+class Run(BaseModel):
+    finished_at: datetime
+    status: Literal["ok", "failed"]
+    as_of: str | None
+    error: str | None  # failed runs only; the last good results are kept
 
 
 class Rule(BaseModel):
@@ -23,6 +32,7 @@ class Rule(BaseModel):
     support: float
     confidence: float
     lift: float
+    same_range: bool  # the names share 2 words or more: an obvious pair
 
 
 class RulesPage(BaseModel):
@@ -54,7 +64,7 @@ class Recommendation(BaseModel):
 
 class Recommendations(BaseModel):
     recommendations: list[Recommendation]
-    unknown_codes: list[str]  # ignored: not in products.parquet
+    unknown_codes: list[str]  # ignored: not in the products
 
 
 class Scenario(BaseModel):
@@ -273,6 +283,85 @@ class Offer(BaseModel):
     because: list[str]  # names of the products that lead to it (pattern only)
 
 
+# What the merchant did; no other field, and no free note, on purpose
+Status = Literal["to_call", "called", "no_answer", "do_not_contact"]
+CallList = Literal["call", "lost", "one_order"]
+
+
+class StatusIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Status
+
+
+class CustomerStatus(BaseModel):
+    status: Status
+    as_of: str  # date of the data when it was recorded
+
+
+class HandledCustomer(CustomerStatus):
+    customer_id: int
+
+
+class OrderDay(BaseModel):
+    day: str
+    amount: float
+
+
+class CallCustomer(BaseModel):
+    customer_id: int
+    country: str
+    segment_name: str
+    reason: str  # why on the list, in one sentence
+    recency: int
+    usual_gap_days: float | None
+    missed_orders: int  # orders expected since the last one, at the usual rhythm
+    proba_90d: float
+    stake: float
+    spend_12m: float
+    monetary_net: float
+    orders: list[OrderDay]  # oldest first
+
+
+class Week(BaseModel):
+    target: int
+    done: int  # customers treated since the last data
+    left: int
+
+
+class CallPage(BaseModel):
+    as_of: str
+    total: int  # customers of the list, before the limit
+    stake: float  # their total money at stake
+    counts: dict[CallList, int]
+    week: Week
+    handled: list[HandledCustomer]  # called or tried since the last data
+    customers: list[CallCustomer]
+
+
+class Outcome(BaseModel):
+    customers: int
+    ordered: int  # at least one order within the window
+    revenue: float
+
+
+class OrderAfterCall(BaseModel):
+    customer_id: int
+    called_on: str
+    ordered_on: str
+    amount: float  # orders within the window
+
+
+class FollowUp(BaseModel):
+    as_of: str
+    window_days: int
+    waiting: int  # called too recently to conclude
+    called: Outcome
+    not_called: Outcome  # the next on the same lists, left alone: 3 per call
+    clear: bool  # False: the difference can be luck
+    customers: list[OrderAfterCall]
+
+
 class CustomerCard(BaseModel):
     customer_id: int
     segment: int
@@ -286,14 +375,17 @@ class CustomerCard(BaseModel):
     overdue: bool | None  # recency > 1.5 x usual gap; None without a rhythm
     rough_rhythm: bool  # fewer than 4 order days: the gap is a rough guide
     proba_90d: float
-    risk_decile: int  # 1 = lowest tenth of the scores (most likely to leave)
-    risk_level: Literal["high", "medium", "low"]  # deciles 1-3, 4-7, 8-10
+    risk_level: Literal["high", "medium", "low"]  # chance under 30 %, 60 %, or more
     monetary: float
     monetary_net: float
     stake: float
     spend_12m: float  # purchases in the last 12 months
     spend_prev_12m: float  # purchases in the 12 months before
     call_group: CallGroup
+    call_list: CallList | None  # None: nothing to do for now
+    status: CustomerStatus | None  # last action of the merchant
+    missed_orders: int
+    orders: list[OrderDay]  # oldest first
     reasons: list[str]  # why on the list: plain sentences from simple rules
     average_order: float  # net spend / orders
     products: list[CardProduct]  # what they usually buy (top 3)

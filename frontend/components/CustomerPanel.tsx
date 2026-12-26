@@ -89,7 +89,7 @@ function CardBody({ card }: { card: CustomerCard }) {
           <dt>Risk of leaving</dt>
           <dd>{RISK_LABELS[card.risk_level]}</dd>
           <dd className="note">
-            Score {formatPercent(card.proba_90d, 0)}, tenth {card.risk_decile} of 10
+            {formatPercent(card.proba_90d, 0)} chance of ordering within 90 days
           </dd>
         </div>
         <div>

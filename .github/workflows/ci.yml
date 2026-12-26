@@ -15,6 +15,17 @@ jobs:
     name: API tests
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # A real PostgreSQL for the tests; no password: reachable from this job only
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_DB: test_results
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -d test_results" --health-interval 2s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://postgres@localhost:5432/test_results
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,12 +37,23 @@ jobs:
           cache-dependency-path: api/requirements.txt
       # API dependencies only, as in the Docker image (no Spark, no XGBoost)
       - run: pip install -r api/requirements.txt
-      - run: python -m pytest -q tests/test_api.py
+      - run: python -m pytest -q tests/test_api.py tests/test_follow_up.py tests/test_load.py tests/test_calls.py
 
   pipeline:
     name: Pipeline tests and lint
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    # A real PostgreSQL for the tests; no password: reachable from this job only
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_DB: test_results
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -d test_results" --health-interval 2s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://postgres@localhost:5432/test_results
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -48,8 +70,8 @@ jobs:
       - run: pip install -r requirements.txt
       - run: ruff format --check .
       - run: ruff check .
-      # test_api.py needs FastAPI: it runs in the api job
-      - run: python -m pytest -q --ignore=tests/test_api.py
+      # test_api.py and test_follow_up.py belong to the api job (FastAPI)
+      - run: python -m pytest -q --ignore=tests/test_api.py --ignore=tests/test_follow_up.py
 
   web:
     name: Web lint and build
@@ -83,5 +105,6 @@ jobs:
         with:
           persist-credentials: false
       # Builds both images and validates the compose file; nothing is pushed
+      - run: infra/make_env.sh # random passwords, for this job only
       - run: docker compose -f infra/docker-compose.yml build
       - run: docker image ls "mba-*"

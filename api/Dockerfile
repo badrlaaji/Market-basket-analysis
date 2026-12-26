@@ -1,11 +1,10 @@
-# API image: FastAPI + pandas only (no Java, no Spark, no XGBoost: scores are precomputed).
+# API image: FastAPI + pandas + psycopg only (no Java, no Spark, no XGBoost: scores are precomputed).
 # Build: docker build -t mba-api api/
-# Run:   docker run -p 8000:8000 -v "$PWD/outputs:/app/outputs:ro" mba-api
+# Run:   docker compose -f infra/docker-compose.yml up -d (it needs RESULTS_URL)
 FROM python:3.14-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    OUTPUTS_DIR=/app/outputs
+    PYTHONUNBUFFERED=1
 
 WORKDIR /app
 

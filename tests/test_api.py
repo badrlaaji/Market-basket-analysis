@@ -1,200 +1,49 @@
-"""Tests for the FastAPI app, on tiny output files written in tmp_path.
+"""Tests for the FastAPI app, on a real PostgreSQL filled with tiny results.
 
 No Spark here: this file must also run in the API image (no pyspark).
 """
 
-import json
 from collections.abc import Iterator
-from pathlib import Path
+from datetime import date, timedelta
 
 import pandas as pd
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
-from api import queries
+from api import calls, csv_export, store
 from api.main import app
-
-PRODUCTS = pd.DataFrame(
-    {
-        "stock_code": ["A", "B", "C", "D", "E"],
-        "description": ["RED MUG", "BLUE LAMP", "GREEN BOX", "PINK BAG", "TEA SET"],
-        "n_invoices": [50, 40, 30, 20, 10],
-        "in_rules": [True, True, True, True, False],
-    }
-)
-RULES = pd.DataFrame(
-    {
-        "antecedent": [["A"], ["A"], ["A", "D"], ["B"], ["D"]],
-        "consequent": ["B", "C", "C", "A", "B"],
-        "support": [0.20, 0.10, 0.05, 0.20, 0.08],
-        "confidence": [0.60, 0.30, 0.50, 0.80, 0.25],
-        "lift": [3.0, 2.0, 4.0, 2.5, 1.6],
-    }
-)
-SEGMENTS = pd.DataFrame(
-    {
-        "customer_id": [101, 102, 103, 104, 105, 106],
-        "recency": [5, 300, 400, 500, 10, 20],
-        "frequency": [10, 1, 2, 1, 8, 6],
-        "monetary": [500.0, 300.0, 800.0, 100.0, 1000.0, 50.0],
-        "segment": [0, 1, 1, 1, 0, 0],
-    }
-)
-PROFILES = pd.DataFrame(
-    {
-        "segment": [0, 1],
-        "segment_name": ["Champions", "Lost"],
-        "n_customers": [3, 3],
-        "customer_share": [0.5, 0.5],
-        "revenue_share": [0.5636, 0.4364],  # 1,550 and 1,200 of 2,750
-        "recency_mean": [11.67, 400.0],
-        "frequency_mean": [8.0, 1.33],
-        "monetary_mean": [516.67, 400.0],
-    }
-)
-SCORES = pd.DataFrame(
-    {
-        "customer_id": [101, 102, 103, 104, 105, 106],
-        "proba_90d": [0.9, 0.2, 0.1, 0.05, 0.6, 0.25],
-        "segment": [0, 1, 1, 1, 0, 0],
-        "monetary": [500.0, 300.0, 800.0, 100.0, 1000.0, 50.0],
-        "monetary_net": [500.0, 300.0, 0.0, 100.0, 900.0, 50.0],  # 103 cancelled all
-    }
-)
-TOP_PRODUCTS = pd.DataFrame(
-    {
-        "segment": [0, 0, 1],
-        "rank": [1, 2, 1],
-        "stock_code": ["B", "A", "E"],
-        "description": ["BLUE LAMP", "RED MUG", "TEA SET"],
-        "customer_share": [0.67, 1.0, 0.33],
-        "preference": [1.5, 1.2, 2.0],
-    }
-)
-TRANSITIONS = pd.DataFrame(
-    {
-        "segment_before": [-1, 0, 0, 1],
-        "segment_now": [1, 0, 1, 1],
-        "n_customers": [2, 2, 1, 1],
-        "date_before": ["2011-09-11"] * 4,
-        "date_now": ["2011-12-10"] * 4,
-    }
-)
-# Customer card: 105 is regular (every 20 days), 103 overdue, 102 ordered once
-CUSTOMER_PROFILES = pd.DataFrame(
-    {
-        "customer_id": [101, 102, 103, 104, 105, 106],
-        "country": ["United Kingdom", "France", "Spain", "EIRE", "Germany", "Spain"],
-        "first_order": ["2010-01-04"] * 6,
-        "n_order_days": [10, 1, 2, 1, 6, 6],  # 105: 8 invoices on 6 days
-        "usual_gap_days": [4.0, None, 100.0, None, 20.0, 15.0],
-        "spend_12m": [500.0, 300.0, 0.0, 0.0, 400.0, 50.0],
-        "spend_prev_12m": [0.0, 0.0, 800.0, 100.0, 600.0, 40.0],
-        "q4_share": [0.2, 0.0, 0.0, 0.0, 0.1, 0.8],  # 106: mostly Oct-Dec
-    }
-)
-CUSTOMER_PRODUCTS = pd.DataFrame(
-    {
-        "customer_id": [105, 105, 105, 105, 102],
-        "rank": [1, 2, 3, 4, 1],
-        "stock_code": ["A", "D", "E", "B", "E"],
-        "n_orders": [5, 3, 2, 1, 1],
-        "usual_gap_days": [20.0, 30.0, 30.0, None, None],
-        "days_since": [10, 60, 90, 100, 300],  # D: 60 > 1.5 x 30, due again
-    }
-)
-LOST_PRODUCTS = pd.DataFrame(
-    {
-        "customer_id": [105],
-        "stock_code": ["E"],
-        "n_orders": [4],
-        "usual_gap_days": [30.0],
-        "days_since": [90],
-    }
-)
-MONTHLY = pd.DataFrame(
-    {
-        "month": ["2011-11", "2011-12"],
-        "revenue": [1000.0, 200.0],
-        "n_invoices": [10, 3],
-        "n_customers": [8, 3],
-        "complete": [True, False],
-    }
-)
-MODEL_REPORT = {
-    "pr": {
-        "model": [{"x": 0.0, "y": 1.0}, {"x": 1.0, "y": 0.4}],
-        "baseline": [{"x": 0.0, "y": 0.8}, {"x": 1.0, "y": 0.4}],
-    },
-    "roc": {
-        "model": [{"x": 0.0, "y": 0.0}, {"x": 1.0, "y": 1.0}],
-        "baseline": [{"x": 0.0, "y": 0.0}, {"x": 1.0, "y": 1.0}],
-    },
-    "calibration": [{"proba_mean": 0.2, "rate": 0.3, "n": 4, "ci95": 0.45}],
-    "importances": [
-        {"feature": "frequency", "importance": 0.6},
-        {"feature": "recency", "importance": 0.4},
-    ],
-}
-K_REPORT = {
-    "k": 4,
-    "metric": "silhouette, squared Euclidean distance (Spark default)",
-    "scores": [{"k": 2, "silhouette": 0.6}, {"k": 3, "silhouette": 0.55}],
-}
-STATS = {
-    "raw_rows": 10,
-    "clean_rows": 8,
-    "invoices": 4,
-    "customers": 6,
-    "products": 5,
-    "rules": 5,
-    "products_in_rules": 4,
-    "first_date": "2010-01-04",
-    "last_date": "2011-12-09",
-    "quality": {
-        "raw_rows": 10,
-        "removed": {"drop_missing_required": 1, "drop_cancelled_orders": 1},
-        "clean_rows": 8,
-        "clean_rows_without_customer": 2,
-    },
-    "model": {
-        "train_date": "2011-06-12",
-        "test_date": "2011-09-10",
-        "score_date": "2011-12-10",
-        "horizon_days": 90,
-        "n_train": 4,
-        "n_test": 5,
-        "positive_rate_train": 0.25,
-        "positive_rate_test": 0.4,
-        "pr_auc_model": 0.8,
-        "roc_auc_model": 0.85,
-        "pr_auc_baseline": 0.7,
-        "roc_auc_baseline": 0.75,
-        "mean_proba_test": 0.3,
-    },
-}
+from pipeline.load import load_results
+from tests.database import empty_results_database
+from tests.sample import AS_OF, K_REPORT, STATS, sample_results
 
 
 @pytest.fixture
-def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    """App started on tiny outputs; the with block runs the lifespan."""
-    PRODUCTS.to_parquet(tmp_path / "products.parquet")
-    RULES.to_parquet(tmp_path / "rules.parquet")  # antecedent read back as ndarray
-    SEGMENTS.to_parquet(tmp_path / "segments.parquet")
-    PROFILES.to_parquet(tmp_path / "segment_profiles.parquet")
-    SCORES.to_parquet(tmp_path / "repurchase_scores.parquet")
-    TOP_PRODUCTS.to_parquet(tmp_path / "segment_top_products.parquet")
-    MONTHLY.to_parquet(tmp_path / "monthly_sales.parquet")
-    TRANSITIONS.to_parquet(tmp_path / "segment_transitions.parquet")
-    CUSTOMER_PROFILES.to_parquet(tmp_path / "customer_profiles.parquet")
-    CUSTOMER_PRODUCTS.to_parquet(tmp_path / "customer_products.parquet")
-    LOST_PRODUCTS.to_parquet(tmp_path / "lost_products.parquet")
-    (tmp_path / "stats.json").write_text(json.dumps(STATS))
-    (tmp_path / "model_report.json").write_text(json.dumps(MODEL_REPORT))
-    (tmp_path / "segments_k_report.json").write_text(json.dumps(K_REPORT))
-    monkeypatch.setenv("OUTPUTS_DIR", str(tmp_path))
+def url(monkeypatch: pytest.MonkeyPatch) -> str:
+    """An empty results database, known by the API."""
+    url = empty_results_database()
+    monkeypatch.setenv("RESULTS_URL", url)
+    return url
+
+
+@pytest.fixture
+def client(url: str) -> Iterator[TestClient]:
+    """App started on tiny results; the with block runs the lifespan."""
+    load_results(sample_results(), url)
     with TestClient(app) as test_client:
         yield test_client
+
+
+def set_status(client: TestClient, customer_id: int, status: str) -> dict:
+    """Record what the merchant did with one customer."""
+    response = client.post(f"/customers/{customer_id}/status", json={"status": status})
+    assert response.status_code == 200
+    return response.json()
+
+
+def ids(client: TestClient, path: str) -> list[int]:
+    """Customer numbers of a list."""
+    return [c["customer_id"] for c in client.get(path).json()["customers"]]
 
 
 def codes(rules: list[dict]) -> list[tuple[list[str], str]]:
@@ -203,11 +52,12 @@ def codes(rules: list[dict]) -> list[tuple[list[str], str]]:
 
 
 def test_health(client: TestClient) -> None:
-    """The outputs read from OUTPUTS_DIR are loaded."""
+    """The results of the last run are loaded."""
     response = client.get("/health")
     assert response.status_code == 200
     assert response.json() == {
         "status": "ok",
+        "as_of": AS_OF,
         "rules": 5,
         "products": 5,
         "customers": 6,
@@ -577,7 +427,7 @@ def test_csv_cells_cannot_start_a_formula() -> None:
             "value": [-25.5, 1.0, 2.0, 3.0, 4.0, 5.0],
         }
     )
-    safe = queries.neutralize_formulas(table)
+    safe = csv_export.neutralize_formulas(table)
     assert list(safe["name"]) == ["'=SUM(A1)", "'+33", "'-cmd", "'@me", "Mug", "'\tx"]
     assert list(safe["value"]) == [-25.5, 1.0, 2.0, 3.0, 4.0, 5.0]
     assert table.loc[0, "name"] == "=SUM(A1)"  # the input is not changed
@@ -596,8 +446,7 @@ def test_customer_card_regular_customer(client: TestClient) -> None:
         False,
         False,
     )
-    # probas ranked 104 < 103 < 102 < 106 < 105 < 101: 105 is 5th of 6 -> decile 9
-    assert (card["risk_decile"], card["risk_level"]) == (9, "low")
+    assert card["risk_level"] == "low"  # 60 % chance of ordering within 90 days
     assert card["stake"] == pytest.approx(160.0)  # 400 in 12 months x (1 - 0.6)
     assert (card["spend_12m"], card["spend_prev_12m"]) == (400.0, 600.0)
     # An order is an order day, as in "One order day" and the reasons
@@ -639,7 +488,7 @@ def test_customer_card_without_rhythm_gets_best_sellers(client: TestClient) -> N
     """102 ordered on one day only: no rhythm; no rule from E: best sellers, labelled."""
     card = client.get("/customers/102").json()
     assert (card["usual_gap_days"], card["overdue"]) == (None, None)
-    assert card["risk_level"] == "medium"  # 3rd of 6 -> decile 5
+    assert card["risk_level"] == "high"  # 20 %: said as it is, not against the others
     assert [(o["stock_code"], o["kind"]) for o in card["offers"]] == [
         ("A", "best_seller"),
         ("B", "best_seller"),
@@ -703,6 +552,7 @@ def test_customer_card_reasons(client: TestClient) -> None:
         "1 usual product is due for reorder.",
     ]
     assert client.get("/customers/106").json()["reasons"] == [
+        "Last order 20 days ago; usually orders every 15 days.",
         "Most orders fall in October to December: a quiet summer can be normal.",
     ]
 
@@ -711,7 +561,7 @@ def test_call_group_counts_order_days_not_invoices() -> None:
     """Two invoices on the same day are one visit: "one order only", not "call now"."""
     recency = pd.Series([10, 183, 400, 400])
     order_days = pd.Series([2, 1, 3, 1])
-    assert queries.call_group(recency, order_days).tolist() == [
+    assert calls.call_group(recency, order_days).tolist() == [
         "now",
         "one_order",
         "lost",
@@ -719,24 +569,8 @@ def test_call_group_counts_order_days_not_invoices() -> None:
     ]
 
 
-def test_stake_and_group_use_the_customer_profiles() -> None:
-    """15098 case: 2 invoices on 1 day -> one_order; stake on the 12-month spend."""
-    scores = pd.DataFrame(
-        {"customer_id": [1, 2], "proba_90d": [0.2, 0.5], "monetary_net": [100.0, 50.0]}
-    )
-    segments = pd.DataFrame(
-        {"customer_id": [1, 2], "recency": [183, 20], "frequency": [2, 5]}
-    )
-    profiles = pd.DataFrame(
-        {"customer_id": [1, 2], "spend_12m": [100.0, 40.0], "n_order_days": [1, 4]}
-    )
-    out = queries.add_stake_and_recency(scores, segments, profiles)
-    assert out["call_group"].tolist() == ["one_order", "now"]
-    assert out["stake"].tolist() == pytest.approx([80.0, 20.0])
-
-
 def risk_table(**columns: list) -> pd.DataFrame:
-    """Scores as add_stake_and_recency returns them, 3 customers by default."""
+    """Customers as the store loads them, 3 lost ones by default."""
     table = {
         "customer_id": [1, 2, 3],
         "proba_90d": [0.1, 0.1, 0.1],
@@ -751,7 +585,7 @@ def risk_table(**columns: list) -> pd.DataFrame:
 
 def test_stake_ties_sorted_by_spend() -> None:
     """Lost customers all have 0 at stake: the biggest past spenders first."""
-    _, rows = queries.at_risk(risk_table(), 0.3, 10, sort="stake", group="lost")
+    _, rows = calls.at_risk(risk_table(), 0.3, 10, sort="stake", group="lost")
     assert rows["customer_id"].tolist() == [2, 3, 1]
 
 
@@ -762,7 +596,7 @@ def test_new_customers_left_out_of_the_lists() -> None:
         stake=[5.0, 6.0, 7.0],
         call_group=["one_order", "one_order", "now"],
     )
-    totals, rows = queries.at_risk(scores, 0.3, 10, sort="stake")
+    totals, rows = calls.at_risk(scores, 0.3, 10, sort="stake")
     assert rows["customer_id"].tolist() == [3, 2]
     assert totals["groups"] == {"now": 1, "lost": 0, "one_order": 1}
     assert totals["total"] == 2
@@ -773,3 +607,220 @@ def test_at_risk_export_this_weeks_calls(client: TestClient) -> None:
     lines = client.get("/at-risk/export?threshold=1&sort=stake&top=2").text.splitlines()
     assert [line.split(",")[0] for line in lines[1:]] == ["102", "105"]
     assert client.get("/at-risk/export?top=0").status_code == 422
+
+
+# --- Call lists and customer statuses
+
+
+def many_calls(n: int) -> dict:
+    """Results with n customers to call (201, 202...), biggest stake first."""
+    results = sample_results()
+    customers = results["tables"]["customers"]
+    model = customers[customers["call_list"] == "call"].iloc[[0]]
+    rows = pd.concat([model] * n, ignore_index=True).assign(
+        customer_id=range(201, 201 + n),
+        call_rank=range(1, n + 1),
+        stake=[1000.0 - i for i in range(n)],
+    )
+    others = customers[customers["call_list"] != "call"]
+    results["tables"]["customers"] = pd.concat([others, rows], ignore_index=True)
+    return results
+
+
+def test_calls_list_says_who_and_why(client: TestClient) -> None:
+    """106 orders every 15 days, silent for 20, 25 % chance: the only call."""
+    body = client.get("/calls").json()
+    assert (body["as_of"], body["total"]) == (AS_OF, 1)
+    assert body["counts"] == {"call": 1, "lost": 1, "one_order": 2}
+    customer = body["customers"][0]
+    assert (customer["customer_id"], customer["country"]) == (106, "Spain")
+    assert customer["orders"] == [{"day": "2011-11-20", "amount": 50.0}]
+    assert customer["missed_orders"] == 1  # one expected on day 15, silent for 20
+    assert "usually orders every 15 days" in customer["reason"]
+
+
+def test_calls_other_lists_and_bad_name(client: TestClient) -> None:
+    assert ids(client, "/calls?list=lost") == [103]
+    assert ids(client, "/calls?list=one_order") == [102, 104]
+    assert client.get("/calls?list=vip").status_code == 422
+
+
+def test_this_week_is_25_calls_and_shrinks(url: str) -> None:
+    """A treated customer leaves the week; nobody takes the free place."""
+    load_results(many_calls(30), url)
+    with TestClient(app) as client:
+        body = client.get("/calls?this_week=true").json()
+        assert body["week"] == {"target": 25, "done": 0, "left": 25}
+        assert len(body["customers"]) == 25
+        set_status(client, 201, "called")
+        set_status(client, 202, "no_answer")
+        body = client.get("/calls?this_week=true").json()
+        assert body["week"] == {"target": 25, "done": 2, "left": 23}
+        assert [c["customer_id"] for c in body["customers"]] == list(range(203, 226))
+        assert body["handled"] == [
+            {"customer_id": 201, "status": "called", "as_of": AS_OF},
+            {"customer_id": 202, "status": "no_answer", "as_of": AS_OF},
+        ]
+
+
+def test_undo_puts_the_customer_back(client: TestClient) -> None:
+    set_status(client, 106, "called")
+    assert ids(client, "/calls") == []
+    set_status(client, 106, "to_call")
+    assert ids(client, "/calls") == [106]
+    assert client.get("/calls").json()["week"]["done"] == 0
+
+
+@pytest.mark.parametrize(
+    ("status", "days", "listed"),
+    [
+        ("called", 29, False),
+        ("called", 30, True),
+        ("no_answer", 6, False),
+        ("no_answer", 7, True),
+        ("do_not_contact", 5000, False),
+    ],
+)
+def test_customer_comes_back_after_a_while(
+    status: str, days: int, listed: bool
+) -> None:
+    """Counted on the dates of the data: next Monday, no answer is to call again."""
+    latest = pd.DataFrame(
+        {"customer_id": [106], "status": [status], "as_of": ["2011-12-10"]}
+    )
+    today = str(date(2011, 12, 10) + timedelta(days=days))
+    assert (106 not in calls.hidden_customers(latest, today)) == listed
+
+
+@pytest.mark.parametrize("customer_id", [106, 103, 102])
+def test_do_not_contact_is_in_no_list_and_no_export(
+    client: TestClient, url: str, customer_id: int
+) -> None:
+    """Blocking rule: every list and every export that names customers."""
+    paths = [
+        f"/calls{end}?list={name}&this_week={week}"
+        for end in ["", "/export"]
+        for name in ["call", "lost", "one_order"]
+        for week in ["false", "true"]
+    ]
+    paths += ["/at-risk?threshold=1", "/at-risk/export?threshold=1", "/follow-up"]
+    number = str(customer_id)
+    assert any(number in client.get(path).text for path in paths)  # listed before
+    set_status(client, customer_id, "called")
+    set_status(client, customer_id, "do_not_contact")
+    for path in paths:
+        response = client.get(path)
+        assert response.status_code == 200
+        assert number not in response.text, path
+    # The API restarted, and the pipeline ran again: still excluded
+    load_results(sample_results(), url)
+    store.forget()
+    for path in paths:
+        assert number not in client.get(path).text, path
+    # The card stays open to the merchant, who can change their mind
+    card = client.get(f"/customers/{customer_id}").json()
+    assert card["status"] == {"status": "do_not_contact", "as_of": AS_OF}
+
+
+def test_every_customer_list_is_covered_by_the_rule() -> None:
+    """A new route must be added here, with or without customer numbers."""
+    routes = {route.path for route in app.routes if hasattr(route, "response_model")}
+    with_customers = {"/calls", "/calls/export", "/at-risk", "/at-risk/export"}
+    with_customers |= {"/follow-up"}
+    one_customer = {"/customers/{customer_id}", "/customers/{customer_id}/status"}
+    no_customer = {"/health", "/runs", "/rules", "/rules/export", "/products"}
+    no_customer |= {"/recommend", "/scenarios", "/segments", "/segments/map"}
+    no_customer |= {"/segments/grid", "/segments/k", "/segments/transitions"}
+    no_customer |= {"/timeline", "/model", "/stats", "/at-risk/histogram"}
+    assert routes == with_customers | one_customer | no_customer
+
+
+def test_status_rejects_unknown_customer_status_and_notes(client: TestClient) -> None:
+    """No free note: any other field is refused."""
+    path = "/customers/106/status"
+    assert client.post(path, json={"status": "vip"}).status_code == 422
+    note = {"status": "called", "note": "call Mr Smith at home"}
+    assert client.post(path, json=note).status_code == 422
+    unknown = client.post("/customers/999/status", json={"status": "called"})
+    assert unknown.status_code == 404
+
+
+def test_calls_export(client: TestClient) -> None:
+    response = client.get("/calls/export?list=one_order")
+    lines = response.text.splitlines()
+    assert lines[0].startswith("customer_id,country,why,last_order_days_ago")
+    assert [line.split(",")[0] for line in lines[1:]] == ["102", "104"]
+    assert "attachment" in response.headers["content-disposition"]
+
+
+# --- Results database: reload, empty, down
+
+
+def test_new_results_are_served_without_restart(
+    client: TestClient, url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A new run appears by itself, checked every 30 seconds at most."""
+    results = sample_results()
+    results["tables"]["products"].loc[0, "description"] = "NEW MUG"
+    load_results(results, url)
+    assert client.get("/products").json()[0]["description"] == "RED MUG"
+    monkeypatch.setattr(store, "RELOAD_SECONDS", 0)
+    assert client.get("/products").json()[0]["description"] == "NEW MUG"
+
+
+def test_no_run_yet_is_a_clear_message(url: str) -> None:
+    """The API starts before the first pipeline run, then finds it alone."""
+    with TestClient(app) as client:
+        assert client.get("/health").json()["status"] == "empty"
+        response = client.get("/calls")
+        assert response.status_code == 503
+        assert "pipeline" in response.json()["detail"]
+        load_results(sample_results(), url)
+        assert client.get("/calls").status_code == 200
+
+
+def test_database_down_keeps_results_but_hides_the_lists(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without the statuses a list could name a "do not contact" customer."""
+    monkeypatch.setenv("RESULTS_URL", "postgresql://nobody@127.0.0.1:1/none")
+    monkeypatch.setattr(store, "RELOAD_SECONDS", 0)
+    assert client.get("/products").status_code == 200
+    assert client.get("/calls").status_code == 503
+    assert client.get("/at-risk").status_code == 503
+
+
+def test_runs_show_the_last_failure(client: TestClient, url: str) -> None:
+    with psycopg.connect(url) as connection:
+        connection.execute(
+            "INSERT INTO runs (status, error) VALUES ('failed', 'etl: ValueError: x')"
+        )
+    runs = client.get("/runs").json()
+    assert [run["status"] for run in runs] == ["failed", "ok"]
+    assert (runs[0]["error"], runs[1]["as_of"]) == ("etl: ValueError: x", AS_OF)
+
+
+def test_card_shows_orders_and_status(client: TestClient) -> None:
+    card = client.get("/customers/105").json()
+    assert card["status"] is None
+    assert [order["amount"] for order in card["orders"]] == [600.0, 300.0]
+    assert (card["call_list"], card["missed_orders"]) == (None, 0)
+
+
+def test_rules_of_another_range_only(client: TestClient, url: str) -> None:
+    """Two shared words = same range: an obvious pair, hidden on request."""
+    results = sample_results()
+    names = ["RED MUG TEA", "RED MUG COFFEE", "GREEN BOX", "PINK BAG", "TEA SET"]
+    results["tables"]["products"]["description"] = names
+    load_results(results, url)
+    store.forget()
+    everything = client.get("/rules").json()
+    other = client.get("/rules?other_range=true").json()
+    assert (everything["total"], other["total"]) == (5, 3)
+    assert {(tuple(r["antecedent"]), r["consequent"]) for r in other["rules"]} == {
+        (("A",), "C"),
+        (("A", "D"), "C"),
+        (("D",), "B"),
+    }
+    export = client.get("/rules/export?other_range=true").text.splitlines()
+    assert len(export) == 1 + 3
