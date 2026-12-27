@@ -179,37 +179,61 @@ export type Stats = {
   model: ModelMetrics;
 };
 
-// now: orders on 2+ days, the last within a year; lost: none for a year; one_order: one day
-export type CallGroup = "now" | "lost" | "one_order";
+// Computed by the pipeline (pipeline/calls.py)
+export type CallList = "call" | "lost" | "one_order";
+export type CallSort = "rank" | "spent" | "recent"; // rank: most money at stake first
+export type StatusName = "to_call" | "called" | "no_answer" | "do_not_contact";
 
-export type AtRiskCustomer = {
+export type CustomerStatus = { status: StatusName; as_of: string }; // as_of: date of the data
+export type HandledCustomer = CustomerStatus & { customer_id: number };
+export type OrderDay = { day: string; amount: number };
+
+export type CallCustomer = {
   customer_id: number;
-  proba_90d: number;
+  country: string;
   segment: number;
   segment_name: string;
-  monetary: number; // gross: purchases only
-  monetary_net: number; // gross + cancellations
-  recency: number; // days since the last order, at the date of the data
-  spend_12m: number; // purchases in the last 12 months
-  stake: number; // money at stake = spend_12m × (1 − proba_90d)
-  call_group: CallGroup;
-};
-
-export type AtRiskSort = "stake" | "spend";
-
-export type AtRiskPage = {
-  total: number; // customers below the threshold, before the limit
-  revenue_at_risk: number; // their total net spend over the 2 years of data
-  orders: number; // their total number of orders
-  groups: Record<CallGroup, number>; // customers per list, before the list filter
-  customers: AtRiskCustomer[];
-};
-
-export type HistogramBin = {
-  start: number; // probability bin [start, end)
-  end: number;
-  n_customers: number;
+  reason: string; // why on the list, in one sentence
+  ask_about: string | null; // product to talk about first
+  recency: number;
+  usual_gap_days: number | null;
+  missed_orders: number;
+  proba_90d: number;
+  stake: number; // spend of the last 12 months × (1 − chance of ordering)
+  spend_12m: number;
   monetary_net: number;
+  orders: OrderDay[]; // oldest first
+};
+
+export type Week = { target: number; done: number; left: number };
+
+export type CallPage = {
+  as_of: string;
+  total: number; // customers of the list, before the limit
+  stake: number;
+  counts: Record<CallList, number>;
+  week: Week;
+  handled: HandledCustomer[]; // called or tried since the last data
+  customers: CallCustomer[];
+};
+
+export type Outcome = { customers: number; ordered: number; revenue: number };
+
+export type FollowUp = {
+  as_of: string;
+  window_days: number;
+  waiting: number; // called too recently to conclude
+  called: Outcome;
+  not_called: Outcome; // the next on the same lists, left alone
+  clear: boolean; // false: the difference can be luck
+  customers: { customer_id: number; called_on: string; ordered_on: string; amount: number }[];
+};
+
+export type Run = {
+  finished_at: string;
+  status: "ok" | "failed";
+  as_of: string | null;
+  error: string | null;
 };
 
 export type CardProduct = {
@@ -259,7 +283,10 @@ export type CustomerCard = {
   stake: number;
   spend_12m: number; // purchases in the last 12 months
   spend_prev_12m: number; // purchases in the 12 months before
-  call_group: CallGroup;
+  call_list: CallList | null; // null: nothing to do for now
+  status: CustomerStatus | null; // last action
+  missed_orders: number;
+  orders: OrderDay[];
   reasons: string[]; // why on the list, in plain sentences
   average_order: number;
   products: CardProduct[];

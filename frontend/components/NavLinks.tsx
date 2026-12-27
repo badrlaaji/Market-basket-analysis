@@ -21,6 +21,7 @@ const ICONS: Record<string, ReactNode> = {
       <path d="M9 8V6a3 3 0 0 1 6 0v2" />
     </>
   ),
+  "/results": <path d="M4 20V4M4 20h16M8 16v-4M12.5 16V8M17 16v-6" />,
   "/segments": (
     <>
       <circle cx="9" cy="8" r="3" />
@@ -35,6 +36,7 @@ const LINKS = [
   { href: "/win-back", label: "Win back", paths: ["/win-back"] },
   { href: "/basket", label: "Sell more", paths: ["/basket", "/rules"] },
   { href: "/segments", label: "Customers", paths: ["/segments"] },
+  { href: "/results", label: "Results", paths: ["/results"] },
 ];
 
 /** "page" on the link to this page, "true" on its section (/rules is in Sell more). */

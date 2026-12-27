@@ -1,0 +1,57 @@
+// Figures of the dashboard, computed from the API data.
+import type { HandledCustomer, Month, Rule, StatusName, Week } from "@/lib/types";
+
+export type Figure = { value: number; change: number | null }; // change: 0.03 = +3 % in a year
+export type MonthFigures = {
+  month: string; // "2011-11"
+  sales: Figure;
+  orders: Figure;
+  customers: Figure;
+  average: Figure; // sales / orders
+};
+
+/** Last complete month against the same month a year before; null without a complete month. */
+export function monthFigures(months: Month[]): MonthFigures | null {
+  const complete = months.filter((month) => month.complete);
+  const last = complete.at(-1);
+  if (!last) return null;
+  const [year, number] = last.month.split("-");
+  const before = complete.find((month) => month.month === `${Number(year) - 1}-${number}`);
+
+  function figure(of: (month: Month) => number): Figure {
+    const value = of(last as Month);
+    return { value, change: before && of(before) > 0 ? value / of(before) - 1 : null };
+  }
+  return {
+    month: last.month,
+    sales: figure((month) => month.revenue),
+    orders: figure((month) => month.n_invoices),
+    customers: figure((month) => month.n_customers),
+    average: figure((month) => month.revenue / month.n_invoices),
+  };
+}
+
+export type Slot = StatusName | "left";
+
+/** The calls of the week as a loyalty card: one slot per call, the treated ones first. */
+export function slots(week: Week, handled: HandledCustomer[]): Slot[] {
+  const treated: Slot[] = handled.map((customer) => customer.status);
+  // Excluded customers count as done, but the API never lists them
+  const excluded = Math.max(0, week.done - treated.length);
+  return [
+    ...treated,
+    ...Array<Slot>(excluded).fill("do_not_contact"),
+    ...Array<Slot>(week.left).fill("left"),
+  ];
+}
+
+/** Rules as pairs of products: "A, then B" and "B, then A" are one pair, the best one kept. */
+export function pairs(rules: Rule[], count: number): Rule[] {
+  const best = new Map<string, Rule>();
+  for (const rule of rules) {
+    const key = [...rule.antecedent, rule.consequent].sort().join("+");
+    const kept = best.get(key);
+    if (!kept || rule.confidence > kept.confidence) best.set(key, rule);
+  }
+  return [...best.values()].slice(0, count);
+}

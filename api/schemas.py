@@ -311,8 +311,10 @@ class OrderDay(BaseModel):
 class CallCustomer(BaseModel):
     customer_id: int
     country: str
+    segment: int
     segment_name: str
     reason: str  # why on the list, in one sentence
+    ask_about: str | None  # product to talk about first
     recency: int
     usual_gap_days: float | None
     missed_orders: int  # orders expected since the last one, at the usual rhythm

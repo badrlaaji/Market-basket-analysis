@@ -645,6 +645,34 @@ def test_calls_other_lists_and_bad_name(client: TestClient) -> None:
     assert client.get("/calls?list=vip").status_code == 422
 
 
+def test_calls_say_what_to_ask_about(client: TestClient) -> None:
+    """The first product of the card: the one to talk about on the phone."""
+    for path in ["/calls", "/calls?list=lost", "/calls?list=one_order"]:
+        for customer in client.get(path).json()["customers"]:
+            card = client.get(f"/customers/{customer['customer_id']}").json()
+            first = card["products"][0]["description"] if card["products"] else None
+            assert customer["ask_about"] == first
+            assert customer["segment"] == card["segment"]
+
+
+def test_calls_sorted_by_another_column(url: str) -> None:
+    """The week stays the 25 most at stake; the sort only changes their order."""
+    results = many_calls(30)
+    customers = results["tables"]["customers"]
+    listed = customers["call_list"] == "call"
+    customers.loc[listed, "recency"] = [100 - i for i in range(30)]
+    customers.loc[listed, "monetary_net"] = [float(i) for i in range(30)]
+    load_results(results, url)
+    with TestClient(app) as client:
+        assert ids(client, "/calls?this_week=true")[:2] == [201, 202]
+        assert ids(client, "/calls?this_week=true&sort=spent")[:2] == [225, 224]
+        assert ids(client, "/calls?this_week=true&sort=recent")[:2] == [225, 224]
+        assert ids(client, "/calls?sort=spent")[0] == 230
+        lines = client.get("/calls/export?sort=spent").text.splitlines()
+        assert lines[1].startswith("230,")
+        assert client.get("/calls?sort=name").status_code == 422
+
+
 def test_this_week_is_25_calls_and_shrinks(url: str) -> None:
     """A treated customer leaves the week; nobody takes the free place."""
     load_results(many_calls(30), url)

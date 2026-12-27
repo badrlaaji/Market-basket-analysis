@@ -62,7 +62,7 @@ export default function PersonaCard({ profile }: { profile: SegmentProfile }) {
         </p>
       )}
       <Link className="button button-primary" href={action.href}>
-        {action.label} <span aria-hidden="true">→</span>
+        {action.label}
       </Link>
     </div>
   );

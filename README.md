@@ -19,22 +19,22 @@ _Demo video (2 min): coming soon._
 
 | Basket helper (association rules) | Customer groups (clustering) | Score reliability (classification) |
 | --- | --- | --- |
-| [![The basket as a till receipt, with the products customers often add](docs/img/web-basket.png)](docs/img/web-basket.png) | [![Share of customers against share of spending, and the card of a group](docs/img/web-segments.png)](docs/img/web-segments.png) | [![Share of customers who came back, per tenth of the score](docs/img/web-model.png)](docs/img/web-model.png) |
+| [![The basket as a till receipt, with the products customers often add](docs/img/web-basket.png)](docs/img/web-basket.png) | [![The four customer groups in a table, and the profile of the chosen one](docs/img/web-segments.png)](docs/img/web-segments.png) | [![Share of customers who came back, per tenth of the score](docs/img/web-model.png)](docs/img/web-model.png) |
 
 <details>
 <summary>More screenshots: this week, win back with the customer card, buying patterns, dark theme, phone</summary>
 
-![This week: three actions, most urgent first, key figures and the monthly sales](docs/img/web-overview.png)
+![This week: the last full month, the customers to call with their buttons, products to sell together](docs/img/web-overview.png)
 
 ![All buying patterns: the patterns that match and the selected one in plain words](docs/img/web-rules.png)
 
-![Win back: who to call first by money at stake, a campaign estimate, and the card of customer 16754 beside the list](docs/img/web-win-back.png)
+![Win back: the calls of the week, and the card of customer 13093 with what to say first](docs/img/web-win-back.png)
 
 ![This week, dark theme](docs/img/web-overview-dark.png)
 
 ![Customer groups in the dark theme](docs/img/web-segments-dark.png)
 
-<img src="docs/img/web-win-back-mobile.png" alt="Win back on a phone: customers as cards, menu at the thumb" width="260"> <img src="docs/img/web-card-mobile.png" alt="Customer card full screen on a phone, with Previous, Copy and Next" width="260"> <img src="docs/img/web-rules-mobile.png" alt="Buying patterns on a phone" width="260">
+<img src="docs/img/web-win-back-mobile.png" alt="Win back on a phone: customers as cards, menu at the thumb" width="260"> <img src="docs/img/web-card-mobile.png" alt="Customer card full screen on a phone, with Called, No answer and Do not contact" width="260"> <img src="docs/img/web-rules-mobile.png" alt="Buying patterns on a phone" width="260">
 
 </details>
 
@@ -91,9 +91,9 @@ All figures are measured by the code of this repository.
 | Customer segments (RFM + KMeans) | log1p on frequency and monetary, standardization, **k = 4** for 4 actionable groups (silhouette 0.531; 0.538 at k = 5, squared distance): Champions 920, Promising 1,873, At risk 1,408, Lost 1,631 customers. Champions are 16 % of the customers and bring 70 % of their spending. |
 | Repurchase within 90 days (XGBoost) | Out-of-time validation: trained on features before 2011-06-12, tested on features before 2011-09-10 (5,242 customers, 43.6 % buy again). **PR-AUC 0.770 / ROC-AUC 0.795** against a recency baseline at 0.685 / 0.762. Among the tenth of customers with the highest score, 92 % ordered again. An anti-leak test checks that purchases after the reference date never change a feature. |
 | REST API (FastAPI) | 23 endpoints; `/recommend` answers in about 9 ms (in-process); invalid parameters return `422`. |
-| Web app (Next.js) | 6 pages, one business question each, written for non-specialists: an answer sentence built from the data, one piece of advice, the technical charts in a closed analyst block. A scripted browser run in light, dark and phone width: 0 console errors, every request sent to the Next.js server only. |
+| Web app (Next.js) | 7 pages, one business question each, written for non-specialists: lists and tables to act on first, one chart on the home page, the technical charts in a closed analyst block. A call is recorded and the list updated in about 0.7 s. A scripted browser run in light, dark and phone width: 0 console errors, every request sent to the Next.js server only. |
 | Packaging | Docker images `mba-api` 445 MB and `mba-web` 389 MB; about 116 MiB of memory for the API and 150 MiB for the database; `compose up --build` in 57 s; only the web port is published. |
-| Tests and CI | 188 pytest tests on tiny hand-made datasets and a real PostgreSQL (load all or nothing, no duplicates, "do not contact" on every list and export), plus 10 web tests (20 product pairs checked by hand, the win-back list kept in the address) with Node's test runner; 4 parallel CI jobs. |
+| Tests and CI | 190 pytest tests on tiny hand-made datasets and a real PostgreSQL (load all or nothing, no duplicates, "do not contact" on every list and export), plus 15 web tests (20 product pairs checked by hand, the call list kept in the address, the month figures, actions refused from another site) with Node's test runner; 4 parallel CI jobs. |
 
 ## Quick start
 
@@ -139,7 +139,7 @@ mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db   # experiments on http
 | --- | --- |
 | `GET /health` | Liveness check, date and size of the results (`empty` before the first run) |
 | `GET /runs` | Last pipeline runs, failures included |
-| `GET /calls?list=&segment=&this_week=&limit=` | One call list (`call`, `lost` or `one_order`), best first, without the customers already treated: why, usual rhythm, orders missed, money at stake, order days; progress of the week |
+| `GET /calls?list=&segment=&this_week=&sort=&limit=` | One call list (`call`, `lost` or `one_order`), best first, without the customers already treated: why, usual rhythm, orders missed, what to ask about, money at stake, order days; `sort=rank` (most at stake), `spent` or `recent`; progress of the week |
 | `GET /calls/export?...` | The same list as a CSV file; text cells that a spreadsheet would run as a formula are neutralised |
 | `POST /customers/{id}/status` | `{"status": "called"}`, `no_answer`, `do_not_contact`, or `to_call` to undo; any other field is refused (no free note) |
 | `GET /follow-up` | Orders within 30 days after the calls, against the next customers of the same lists, nobody called (3 per call); `clear` says if the difference is more than luck. A comparison, not a proof |
@@ -170,11 +170,12 @@ Parameters are validated (for example `min_confidence` and `threshold` in [0, 1]
 
 | Page (menu) | Question | What you can do |
 | --- | --- | --- |
-| `/` This week | What should I do this week? | Three actions, most urgent first (call, sell more, look after the best group), each opening its page already filtered; four key figures, monthly sales, and the proof that the score can be trusted |
+| `/` This week | How is the shop doing, and who do I call? | The last full month against the year before; the first calls of the week with *Called* / *No answer* on each row and a loyalty card of 25 stamps; products to sell together; customer groups; monthly sales |
 | `/rules` (Sell more, tab "All buying patterns") | Which products sell together? | Filter by product, how often and strength; read a pattern in plain words; CSV download. Analysts: map of every rule, flows, one product's rules, distributions |
 | `/basket` Sell more | What else goes in this basket? | Example baskets, popular products, search; the basket as a receipt with "customers often add"; a "Same range" badge on variants of a basket product and a switch to hide them; best sellers, labelled, when the basket leads to no pattern |
-| `/segments` Customers | Who are the customers? | Share of customers against share of spending, a card per group with one action and a button to its win-back list (`?segment=` keeps the group). Analysts: scatter, radar, RFM grid, treemap, 90-day moves, silhouette per k |
-| `/win-back` Win back | Who is about to stop buying? | Three lists with their own action: call now (default, with a download of this week's 25 calls), lost, one order only. Chance-of-ordering slider, filter by group, contact first by money at stake or by spend, last order, CSV download, a campaign estimate from a rate you choose (an assumption, not a forecast); the filters stay in the address. A click opens the customer card beside the list (full screen on a phone): why on the list, what they buy (due for reorder first) and no longer buy, what to offer, Previous / Next. Analysts: probability histogram |
+| `/segments` Customers | Who are the customers? | One table: size, share of the sales, typical spending and last order, customers to call in each group (a link to their list). Profile and favourite products of the chosen group. Analysts: shares, scatter, radar, RFM grid, treemap, 90-day moves, silhouette per k |
+| `/win-back` Win back | Who do I call, and what do I say? | Four lists: this week, all to call, lost, one order only; filter by group, three orders, download for Excel; *Undo* after each action. The card says what to talk about first, why, the last orders, what they buy and what to offer; it records *Called*, *No answer* or *Do not contact*, then opens the next customer. "Customer number" in the header finds anybody. List, group, order and open card stay in the address; links of the older version still work |
+| `/results` Results | Did the calls work? | Orders within 30 days after a call, against the next customers of the list; says when the difference can be luck; last data updates |
 | `/model` (footer link: Can I trust these numbers?) | Can we trust the score? | Share of customers who came back per tenth of the score, what the score looks at. Analysts: PR and ROC curves, calibration |
 
 </details>
@@ -191,7 +192,7 @@ ml/            repurchase.py: features before a date, XGBoost vs baseline, final
 api/           main.py (routes), store.py (database), calls.py (lists and statuses), card.py,
                follow_up.py, products.py (rules, suggestions), segments.py, csv_export.py,
                schemas.py (Pydantic), Dockerfile
-frontend/      Next.js app: app/ (6 pages, /api/* routes to FastAPI), components/, lib/, Dockerfile
+frontend/      Next.js app: app/ (7 pages, /api/* routes to FastAPI), components/, lib/, Dockerfile
 infra/         docker-compose.yml, make_env.sh, db/ (tables of both databases, roles)
 tests/         pytest on tiny hand-made datasets and a real PostgreSQL
 scripts/       seed_source.py (demo sales), download_data.py, check_spark.py, check_rules.py

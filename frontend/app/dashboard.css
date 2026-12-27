@@ -1,0 +1,851 @@
+/* Dashboard: this week, win back, results. Tokens come from globals.css. */
+
+.dashboard {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.dashboard > * {
+  min-width: 0;
+}
+
+.dashboard .panel {
+  margin: 0;
+}
+
+/* Page titles: the page is a tool, so the title stays small and the work starts high */
+.dashboard h1,
+h1.question {
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  font-weight: 400;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+
+.answer {
+  max-width: 62ch;
+  font-family: var(--font);
+  font-size: var(--step-1);
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+
+/* Header: find a customer who is on the phone */
+.find {
+  display: flex;
+  margin-left: auto;
+}
+
+.find + .data-date {
+  margin-left: 0;
+}
+
+.find input[type="search"] {
+  min-width: 0;
+  width: 11.5rem;
+  min-height: 2.4rem;
+  padding: 0.3rem 0.7rem;
+  border-color: transparent;
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  font-size: var(--step-0); /* 16px: no zoom on a phone */
+}
+
+.find button {
+  min-height: 2.4rem;
+  border-color: var(--accent-soft);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--accent-soft);
+  color: var(--brand);
+  font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+  .find button {
+    color: var(--ink);
+  }
+}
+
+/* Last full month in four figures */
+.month-title {
+  margin-bottom: 0.6rem;
+  color: var(--ink-2);
+  font-size: var(--step-0);
+}
+
+.month-figures {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.month-figures > div {
+  padding: 0.9rem 1.25rem 1rem;
+}
+
+.month-figures > div + div {
+  border-left: 1px solid var(--rule);
+}
+
+.month-figures dt {
+  color: var(--ink-2);
+  font-size: var(--step--1);
+}
+
+.month-figures dd {
+  margin: 0;
+}
+
+.month-value {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.change {
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+
+.change.is-up {
+  color: var(--accent);
+}
+
+.change.is-down {
+  color: var(--loss);
+}
+
+/* The desk: the list on the left, the open card (or the home widgets) on the right */
+.desk {
+  display: grid;
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.desk.has-side {
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 23.5rem);
+}
+
+.desk-main.panel {
+  container-type: inline-size;
+  padding: 0;
+  overflow: clip;
+}
+
+.desk-side {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.desk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  padding: 1.1rem 1.25rem;
+}
+
+/* The calls of the week as a loyalty card */
+.week-card {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.week-count {
+  font-size: var(--step--1);
+  color: var(--ink-2);
+}
+
+.week-count strong {
+  color: var(--ink);
+  font-size: var(--step-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.stamps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.stamp {
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--accent-soft);
+  border-radius: 50%;
+}
+
+.stamp:nth-child(5n) {
+  margin-right: 7px;
+}
+
+.stamp.is-called {
+  border-color: var(--pop);
+  background: var(--pop);
+  animation: stamp 220ms ease-out;
+}
+
+.stamp.is-no-answer {
+  border-color: var(--pop);
+  background: var(--pop-wash);
+  animation: stamp 220ms ease-out;
+}
+
+.stamp.is-excluded {
+  border-color: var(--muted);
+  background: var(--muted);
+  animation: stamp 220ms ease-out;
+}
+
+@keyframes stamp {
+  from {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+.desk-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  padding: 0 1.25rem 1rem;
+}
+
+.desk-filters .list-choice {
+  margin: 0;
+}
+
+.desk-selects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+
+.desk-selects select {
+  min-width: 0;
+  min-height: 2.6rem;
+}
+
+.desk-selects .button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.6rem;
+}
+
+.desk-advice,
+.desk-error {
+  padding: 0 1.25rem 0.9rem;
+}
+
+.desk-advice {
+  max-width: 80ch;
+  color: var(--ink-2);
+}
+
+.desk-foot {
+  padding: 0.9rem 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+.desk-foot > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.6rem;
+}
+
+.desk-empty {
+  display: grid;
+  gap: 0.3rem;
+  padding: 2.5rem 1.25rem;
+  border-top: 1px solid var(--rule);
+}
+
+/* Customers to call */
+.call-table th {
+  border-top: 1px solid var(--rule);
+  background: var(--bg);
+}
+
+.call-table td {
+  padding-block: 0.8rem;
+  vertical-align: middle;
+}
+
+.call-table th:first-child,
+.call-table td:first-child {
+  padding-left: 1.25rem;
+}
+
+.call-table tbody tr {
+  transition:
+    transform 200ms ease-in,
+    opacity 200ms ease-in;
+}
+
+.call-table tbody tr:hover {
+  background: var(--bg);
+}
+
+.call-table tbody tr.is-selected {
+  background: var(--accent-wash);
+}
+
+/* The treated customer leaves toward the stamps, then the next ones move up */
+.call-table tbody tr.is-leaving {
+  transform: translateX(2.5rem);
+  opacity: 0;
+}
+
+.call-who .row-open {
+  min-height: 1.75rem;
+  font-size: var(--step-0);
+  font-weight: 650;
+}
+
+.call-sub {
+  display: flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.call-sub .swatch,
+.group-table .swatch {
+  display: inline-block;
+  flex: none;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+}
+
+.call-why {
+  min-width: 11rem;
+  text-wrap: pretty;
+}
+
+.call-ask {
+  max-width: 14rem;
+  color: var(--ink-2);
+}
+
+.call-table .call-stake {
+  font-size: var(--step-0);
+  font-weight: 650;
+}
+
+.call-actions {
+  white-space: nowrap;
+}
+
+.call-actions button {
+  min-height: 2.4rem;
+}
+
+.call-actions button + button {
+  margin-left: 0.4rem;
+}
+
+/* Narrow list (small computer, card open): the two buttons one above the other */
+@container (max-width: 56rem) {
+  .call-actions button {
+    display: block;
+    width: 100%;
+  }
+
+  .call-table .call-actions button + button {
+    margin: 0.35rem 0 0;
+  }
+}
+
+.button-done {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.button-done:hover {
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.handled {
+  border-top: 1px solid var(--rule);
+}
+
+.handled summary {
+  padding: 0.9rem 1.25rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.handled ul {
+  margin: 0;
+  padding: 0 1.25rem 1rem;
+  list-style: none;
+}
+
+.handled li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 26rem;
+  padding: 0.3rem 0;
+}
+
+/* Customer card */
+.customer-panel {
+  position: sticky;
+  top: 1rem;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 2rem);
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  animation: card-in 200ms ease-out;
+}
+
+@keyframes card-in {
+  from {
+    transform: translateX(1.5rem);
+    opacity: 0;
+  }
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1.25rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.panel-head h2 {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 400;
+}
+
+.panel-tools {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.panel-scroll {
+  display: grid;
+  gap: 0.8rem;
+  align-content: start;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1.1rem 1.25rem;
+}
+
+.panel-actions {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1.2fr;
+  gap: 0.5rem;
+  padding: 0.9rem 1.25rem calc(0.9rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rule);
+  background: var(--surface);
+}
+
+.panel-actions button {
+  min-height: 2.75rem;
+}
+
+.button-quiet {
+  border-color: transparent;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.card-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--accent-wash);
+  font-weight: 600;
+}
+
+.card-status button {
+  flex: none;
+}
+
+.card-say {
+  padding: 0.8rem 0.95rem 0.9rem;
+  border-left: 4px solid var(--pop);
+  background: var(--pop-wash);
+}
+
+.card-say h3 {
+  margin: 0 0 0.2rem;
+}
+
+.card-reasons {
+  margin-bottom: 0;
+}
+
+.card-orders {
+  margin: 0;
+}
+
+.card-orders > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--rule);
+  font-variant-numeric: tabular-nums;
+}
+
+.card-orders dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.customer-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  animation: card-in 200ms ease-out;
+}
+
+/* A badge keeps its own width beside a product name */
+.card-list li .badge {
+  display: inline-block;
+}
+
+/* Tablet: the card opens on the right, the list stays visible behind it */
+@media (min-width: 40rem) {
+  .customer-dialog {
+    max-width: 32rem;
+    margin-left: auto;
+  }
+}
+
+/* Home widgets */
+.side-panel.panel {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1.1rem 1.25rem;
+}
+
+.pair-list,
+.run-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pair-list li {
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--rule);
+  line-height: 1.4;
+}
+
+.pair-list li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.group-table th,
+.group-table td {
+  padding: 0.45rem 0.25rem;
+}
+
+/* Long lines under a product name wrap on a phone */
+.persona-products .code {
+  white-space: normal;
+}
+
+/* Customers: the groups */
+.groups > .panel {
+  margin: 0;
+}
+
+.groups-table .swatch {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+}
+
+.groups-table th,
+.groups-table td {
+  vertical-align: middle;
+}
+
+.groups-table .row-open {
+  min-height: 2rem;
+}
+
+.groups-table tr.is-selected {
+  background: var(--accent-wash);
+}
+
+.groups-table + .note,
+.groups .scroll-x + .note {
+  margin-top: 0.9rem;
+}
+
+/* Results */
+.result-answer {
+  max-width: 62ch;
+  margin: 0.4rem 0 1.1rem;
+  font-size: var(--step-1);
+  line-height: 1.4;
+}
+
+.dashboard .panel table + .note,
+.dashboard .panel .scroll-x + .note {
+  margin-top: 0.9rem;
+}
+
+.dashboard .panel > h2 + .scroll-x {
+  margin-top: 0.6rem;
+}
+
+.run-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 1rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+/* What was just saved, with the way back */
+.toast-zone {
+  position: fixed;
+  z-index: 30;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 2rem);
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.7rem 0.8rem 0.7rem 1.1rem;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--bg);
+  animation: toast-in 200ms ease-out;
+}
+
+.toast button {
+  min-height: 2.25rem;
+  border-color: currentColor;
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(1rem);
+    opacity: 0;
+  }
+}
+
+/* A smaller computer: the header keeps one line, the card gets more room than the reasons */
+@media (max-width: 75rem) {
+  .site-header .brand-name {
+    display: none;
+  }
+}
+
+@media (max-width: 70rem) {
+  .desk.has-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .desk-side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Phone */
+@media (max-width: 52rem) {
+  main.dashboard {
+    padding-top: 1.25rem;
+    gap: 1.1rem;
+  }
+
+  .site-header-inner {
+    flex-wrap: nowrap;
+    gap: 0.75rem;
+  }
+
+  .find {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .find input[type="search"] {
+    flex: 1;
+    width: 100%;
+  }
+
+  .month-figures {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .month-figures > div {
+    padding: 0.7rem 0.9rem;
+  }
+
+  .month-figures > div:nth-child(3) {
+    border-left: 0;
+  }
+
+  .month-figures > div:nth-child(n + 3) {
+    border-top: 1px solid var(--rule);
+  }
+
+  .month-value {
+    font-size: 1.5rem;
+  }
+
+  .desk-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .desk-selects {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .desk-selects select {
+    width: 100%;
+  }
+
+  .desk-selects .button {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+
+  .stamps {
+    gap: 3px;
+  }
+
+  .stamp {
+    width: 9px;
+    height: 9px;
+  }
+
+  .stamp:nth-child(5n) {
+    margin-right: 3px;
+  }
+
+  /* Each customer becomes a card: who and how much, why, then two buttons at the thumb */
+  .call-table,
+  .call-table tbody {
+    display: block;
+  }
+
+  .call-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .call-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.35rem 1rem;
+    padding: 0.9rem 1rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .call-table td,
+  .call-table td:first-child {
+    padding: 0;
+    border: 0;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .call-table .call-stake {
+    grid-area: 1 / 2;
+    align-self: start;
+    font-size: var(--step-1);
+  }
+
+  .call-why,
+  .call-ask,
+  .call-actions {
+    grid-column: 1 / -1;
+  }
+
+  .call-ask::before {
+    content: "Ask about: ";
+    color: var(--muted);
+  }
+
+  .call-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+    margin-top: 0.3rem;
+  }
+
+  .call-actions button {
+    min-height: 2.75rem;
+  }
+
+  .call-table .call-actions button + button {
+    margin: 0;
+  }
+
+  .toast-zone {
+    bottom: calc(5.25rem + env(safe-area-inset-bottom)); /* above the menu */
+  }
+
+  .customer-dialog .toast-zone {
+    bottom: calc(5.5rem + env(safe-area-inset-bottom)); /* above the buttons */
+  }
+}
+
+@media (max-width: 26rem) {
+  .find button {
+    padding-inline: 0.6rem;
+  }
+
+  .data-date strong {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stamp,
+  .toast,
+  .customer-panel,
+  .customer-dialog[open] {
+    animation: none;
+  }
+}

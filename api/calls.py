@@ -14,6 +14,12 @@ CALL_LISTS = ["call", "lost", "one_order"]
 WEEKLY_CALLS = 25  # what one person can do in a week, 5 calls a day
 # Days before a treated customer can be on a list again, on the dates of the data
 COMES_BACK_AFTER = {"called": 30, "no_answer": 7}
+# sort -> column, ascending; rank = most money at stake first (see pipeline/calls.py)
+CALL_SORTS = {
+    "rank": ("call_rank", True),
+    "spent": ("monetary_net", False),
+    "recent": ("recency", True),
+}
 DO_NOT_CONTACT = "do_not_contact"
 HANDLED = ["called", "no_answer"]  # shown as done this week
 CALLS_CSV = {
@@ -89,8 +95,9 @@ def call_page(
     name: str,
     segment: int | None = None,
     this_week: bool = False,
+    sort: str = "rank",
 ) -> tuple[dict[str, Any], pd.DataFrame]:
-    """One list, best first, and the counts of the three lists."""
+    """One list, sorted, and the counts of the three lists."""
     visible = without(customers, hidden_customers(latest, as_of))
     visible = in_segment(visible, segment)
     sizes = visible["call_list"].value_counts()
@@ -105,7 +112,8 @@ def call_page(
     }
     if this_week:
         listed = listed.head(totals["week"]["left"])
-    return totals, listed
+    column, ascending = CALL_SORTS[sort]
+    return totals, listed.sort_values(column, ascending=ascending, kind="stable")
 
 
 def calls_csv(customers: pd.DataFrame) -> str:

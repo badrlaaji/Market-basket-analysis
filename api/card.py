@@ -99,6 +99,20 @@ def card_products(
     ]
 
 
+def usual_products(data: dict[str, Any], customer_id: int) -> list[dict[str, Any]]:
+    """What the customer still buys (a lost product is listed apart), due ones first."""
+    products = rows_for(data["customer_products"], customer_id)
+    lost = rows_for(data["lost_products"], customer_id)
+    kept = products[~products["stock_code"].isin(lost["stock_code"])]
+    return card_products(kept, data["names"])
+
+
+def ask_about(data: dict[str, Any], customer_id: int) -> str | None:
+    """Name of the product to talk about first; None if none is known."""
+    products = usual_products(data, customer_id)
+    return products[0]["description"] if products else None
+
+
 def risk_reasons(customer: pd.Series, n_due: int) -> list[str]:
     """Why the customer is on the list, in plain sentences (rules, not the model)."""
     reasons = []
@@ -144,9 +158,10 @@ def list_reason(customer: Any) -> str:
 
 
 def listed_customers(
-    customers: pd.DataFrame, orders: pd.DataFrame
+    customers: pd.DataFrame, data: dict[str, Any]
 ) -> list[dict[str, Any]]:
-    """Rows of a call list: the reason, the orders and the missing ones."""
+    """Rows of a call list: the reason, what to ask about, the orders, the missing ones."""
+    orders = data["orders"]
     by_customer = {
         customer_id: rows[["day", "amount"]].to_dict(orient="records")
         for customer_id, rows in orders[
@@ -159,6 +174,7 @@ def listed_customers(
             missed_orders(row.recency, row.usual_gap_days)
             for row in customers.itertuples()
         ],
+        ask_about=[ask_about(data, i) for i in customers["customer_id"]],
         orders=[by_customer.get(i, []) for i in customers["customer_id"]],
     ).astype({"usual_gap_days": object})
     rows["usual_gap_days"] = rows["usual_gap_days"].where(
@@ -179,9 +195,7 @@ def customer_card(
     gap = None if pd.isna(gap) else float(gap)
     products = rows_for(data["customer_products"], customer_id)
     lost = rows_for(data["lost_products"], customer_id)
-    # "What they usually buy" = still bought: a lost product is listed apart
-    kept = products[~products["stock_code"].isin(lost["stock_code"])]
-    usual = card_products(kept, data["names"])
+    usual = usual_products(data, customer_id)
     action = latest[latest["customer_id"] == customer_id]
     return {
         **customer.to_dict(),

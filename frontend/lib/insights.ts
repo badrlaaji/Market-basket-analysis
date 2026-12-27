@@ -8,9 +8,7 @@ import {
   formatPercent,
   productName,
 } from "@/lib/format";
-import { WEEKLY_CALLS } from "@/lib/queries";
 import type {
-  AtRiskPage,
   CalibrationBin,
   ModelMetrics,
   Month,
@@ -18,7 +16,6 @@ import type {
   SegmentProfile,
   Stats,
 } from "@/lib/types";
-
 
 /** Complete months, highest revenue first (a partial month is never a peak). */
 export function peakMonths(months: Month[], count: number = 2): Month[] {
@@ -34,12 +31,10 @@ export function averageMonth(months: Month[]): number {
   return complete.reduce((sum, month) => sum + month.revenue, 0) / complete.length;
 }
 
-
 /** Segment with the largest share of the revenue. */
 export function topRevenueSegment(profiles: SegmentProfile[]): SegmentProfile {
   return profiles.reduce((best, p) => (p.revenue_share > best.revenue_share ? p : best));
 }
-
 
 /** "Jumbo bag red retrospot" or "A, B and C". */
 export function productList(names: string[]): string {
@@ -49,9 +44,6 @@ export function productList(names: string[]): string {
     : readable[0];
 }
 
-
-
-
 /** Insight: the best month against an average month. */
 export function seasonalityInsight(months: Month[]): string {
   const [best] = peakMonths(months, 1);
@@ -59,32 +51,6 @@ export function seasonalityInsight(months: Month[]): string {
   return (
     `${formatMonth(best.month)} was the best month: ${formatCompactPounds(best.revenue)}, ` +
     `${ratio.toFixed(1)}× an average month.`
-  );
-}
-
-/** This week, card 1: who may stop buying, and what they spent. */
-export function winBackInsight(page: AtRiskPage, threshold: number): string {
-  return (
-    `${formatInt(page.groups.now)} regular customers ordered within the year but have less ` +
-    `than a ${formatPercent(threshold, 0)} chance of ordering again. ` +
-    `Start with the ${WEEKLY_CALLS} with the most at stake this week.`
-  );
-}
-
-/** This week, card 2: how many buying patterns, and where to use them. */
-export function sellMoreInsight(stats: Stats): string {
-  return (
-    `${formatInt(stats.rules)} buying patterns link ${formatInt(stats.products_in_rules)} ` +
-    `products. Use them in the basket and on product pages.`
-  );
-}
-
-/** This week, card 3: the group that brings the most, and its typical last order. */
-export function lookAfterInsight(top: SegmentProfile): string {
-  return (
-    `${formatPercent(top.customer_share, 0)} of the customers bring ` +
-    `${formatPercent(top.revenue_share, 0)} of the spending. A typical one ordered ` +
-    `${formatInt(Math.round(top.recency_median))} days ago.`
   );
 }
 
@@ -101,8 +67,8 @@ export function segmentBlurb(name: string): string {
   return SEGMENT_BLURBS[name] ?? "";
 }
 
-// One action per group, and the win-back list it opens (already filtered)
-const SEGMENT_ACTIONS: Record<string, { advice: string; label: string; sort?: string }> = {
+// One action per group, and the call list it opens (already filtered)
+const SEGMENT_ACTIONS: Record<string, { advice: string; label: string; list?: string }> = {
   Champions: {
     advice: "Keep them: show them the new products first, and thank them.",
     label: "See the Champions who may stop buying",
@@ -117,12 +83,12 @@ const SEGMENT_ACTIONS: Record<string, { advice: string; label: string; sort?: st
   },
   Lost: {
     advice: "Low priority: spend little effort, and only on the biggest past spenders.",
-    label: "Only the big spenders",
-    sort: "spend",
+    label: "See the biggest past spenders",
+    list: "lost",
   },
 };
 
-/** The advice for a group and the link to its win-back list. */
+/** The advice for a group and the link to its call list. */
 export function segmentAction(profile: SegmentProfile): {
   advice: string;
   label: string;
@@ -132,11 +98,9 @@ export function segmentAction(profile: SegmentProfile): {
     advice: "",
     label: `See which ${profile.segment_name} customers to win back`,
   };
-  const sort = action.sort ? `&sort=${action.sort}` : "";
-  return { ...action, href: `/win-back?segment=${profile.segment}${sort}` };
+  const list = action.list ? `&list=${action.list}` : "";
+  return { ...action, href: `/win-back?segment=${profile.segment}${list}` };
 }
-
-
 
 /** /rules answer: how many patterns, and how strong the best one is. */
 export function rulesAnswer(stats: Stats, strongest: Rule): string {

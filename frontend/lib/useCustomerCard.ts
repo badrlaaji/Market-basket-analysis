@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from "react";
-import type { CustomerCard } from "@/lib/types";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { CustomerCard, CustomerStatus } from "@/lib/types";
 
 type Loaded = { id: number; card: CustomerCard | null; error: string };
 
 /** GET /api/customers/{id}; throws on an error status. */
 async function fetchCard(id: number, signal?: AbortSignal): Promise<CustomerCard> {
   const response = await fetch(`/api/customers/${id}`, { signal });
-  if (!response.ok) throw new Error(`status ${response.status}`);
+  if (response.status === 404) throw new Error(`No customer has the number ${id}.`);
+  if (!response.ok) throw new Error("This customer could not be loaded. Try again.");
   return response.json() as Promise<CustomerCard>;
 }
 
@@ -33,8 +34,8 @@ export function useCustomerCard(id: number | null, nextId: number | null) {
       })
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
-        const detail = err instanceof Error ? err.message : String(err);
-        setLoaded({ id, card: null, error: `Could not load this customer (${detail}).` });
+        const text = err instanceof Error ? err.message : String(err);
+        setLoaded({ id, card: null, error: text });
       });
     return () => controller.abort();
   }, [id]);
@@ -47,6 +48,16 @@ export function useCustomerCard(id: number | null, nextId: number | null) {
       .catch(() => {});
   }, [id, nextId, loaded.id]);
 
+  /** After an action: the copy in memory is out of date; the open card is updated at once. */
+  const update = useCallback((changed: number, status: CustomerStatus) => {
+    cache.current.delete(changed);
+    setLoaded((shown) =>
+      shown.id === changed && shown.card
+        ? { ...shown, card: { ...shown.card, status } }
+        : shown,
+    );
+  }, []);
+
   // Until the new card arrives, keep the previous one (dimmed) instead of a blank panel
-  return { card: loaded.card, error: loaded.id === id ? loaded.error : "" };
+  return { card: loaded.card, error: loaded.id === id ? loaded.error : "", update };
 }

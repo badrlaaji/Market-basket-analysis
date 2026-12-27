@@ -44,7 +44,7 @@
   --step-3: 2.6rem;
   --radius: 10px; /* panels */
   --radius-sm: 6px; /* controls */
-  --page: 72rem;
+  --page: 84rem;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -463,22 +463,6 @@ th.num {
 
 td.strong {
   font-weight: 650;
-}
-
-/* Win back: the CSV link sits with the filters, at the height of the selects */
-.controls > .button {
-  min-height: 2.6rem;
-}
-
-.list-status {
-  margin: -0.5rem 0 0.75rem;
-}
-
-.win-back-table .swatch {
-  display: inline-block;
-  width: 0.6rem;
-  height: 0.6rem;
-  border-radius: 50%;
 }
 
 .lift {
@@ -1866,30 +1850,6 @@ tr.is-selected > * {
 
 /* ---------- UX Lot 2: customer card, phone layout ---------- */
 
-/* Win back: the list and the open card side by side on a computer */
-main:has(.win-back-layout.has-panel) {
-  max-width: 92rem;
-}
-
-.win-back-layout.has-panel {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(22rem, 26rem);
-  gap: 2rem;
-  align-items: start;
-}
-
-.win-back-main {
-  min-width: 0;
-}
-
-.win-back-table tbody tr {
-  cursor: pointer;
-}
-
-.win-back-table tbody tr:hover > * {
-  background: var(--bg);
-}
-
 .row-open,
 .row-open:hover {
   padding: 0;
@@ -1900,36 +1860,6 @@ main:has(.win-back-layout.has-panel) {
   text-decoration: underline;
   text-underline-offset: 0.2em;
   font-variant-numeric: tabular-nums;
-}
-
-.customer-panel {
-  position: sticky;
-  top: 1rem;
-  max-height: calc(100vh - 2rem);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-}
-
-.panel-scroll {
-  display: grid;
-  gap: 0.9rem;
-  padding: 1.25rem;
-}
-
-.panel-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.panel-head h2 {
-  font-family: var(--font-display);
-  font-size: var(--step-2);
-  font-weight: 400;
 }
 
 .icon-button {
@@ -1960,8 +1890,7 @@ main:has(.win-back-layout.has-panel) {
   color: var(--ink);
 }
 
-.chip .swatch,
-.win-back-table .swatch {
+.chip .swatch {
   display: inline-block;
   width: 0.6rem;
   height: 0.6rem;
@@ -2137,18 +2066,6 @@ main:has(.win-back-layout.has-panel) {
   font-weight: 600;
 }
 
-.panel-actions {
-  display: grid;
-  grid-template-columns: 1.3fr 1fr 1fr;
-  gap: 0.5rem;
-  padding-top: 0.9rem;
-  border-top: 1px solid var(--rule);
-}
-
-.panel-actions button {
-  min-height: 2.75rem;
-}
-
 .skeleton-card {
   height: 22rem;
 }
@@ -2171,139 +2088,11 @@ main:has(.win-back-layout.has-panel) {
   background: rgb(0 0 0 / 0.4);
 }
 
-.customer-dialog .panel-scroll {
-  min-height: 100%;
-  padding-bottom: 0;
-}
-
-.customer-dialog .panel-actions {
-  position: sticky;
-  bottom: 0;
-  padding-bottom: calc(0.9rem + env(safe-area-inset-bottom));
-  background: var(--surface);
-}
-
-/* The list as cards, only on a phone */
-.customer-cards {
-  display: none;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .nav-icon {
   display: none;
 }
 
 @media (max-width: 52rem) {
-  .win-back-layout.has-panel {
-    display: block;
-  }
-
-  /* Phone: the list comes right after the answer; the advice is the list itself */
-  .win-back-main .page-head .lede,
-  .win-back-main .next-step {
-    display: none;
-  }
-
-  .win-back-main .page-head {
-    margin-bottom: 1.25rem;
-  }
-
-  .win-back-main .controls {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.75rem;
-  }
-
-  .win-back-main .controls > :first-child,
-  .win-back-main .controls > .button {
-    grid-column: 1 / -1;
-  }
-
-  .win-back-main .controls input[type="range"] {
-    width: 100%;
-  }
-
-  .win-back-main .controls select {
-    min-width: 0;
-    width: 100%;
-  }
-
-  .win-back-main .controls > .button {
-    text-align: center;
-  }
-
-  .table-wrap:has(.win-back-table) {
-    display: none;
-  }
-
-  .customer-cards {
-    display: grid;
-    gap: 0.75rem;
-  }
-
-  .customer-cards button {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "id stake"
-      "meta label"
-      "last chevron";
-    gap: 0.3rem 1rem;
-    width: 100%;
-    padding: 1rem 1.1rem;
-    border-radius: var(--radius);
-    background: var(--surface);
-    color: var(--ink);
-    font-size: var(--step-0);
-    text-align: left;
-  }
-
-  .customer-cards button[aria-current] {
-    border-color: var(--accent);
-  }
-
-  .cc-id {
-    grid-area: id;
-    font-size: var(--step-1);
-    font-weight: 700;
-  }
-
-  .cc-stake {
-    grid-area: stake;
-    font-family: var(--font-display);
-    font-size: var(--step-2);
-    line-height: 1.1;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .cc-meta,
-  .cc-label,
-  .cc-last {
-    color: var(--ink-2);
-  }
-
-  .cc-meta {
-    grid-area: meta;
-  }
-
-  .cc-label {
-    grid-area: label;
-    text-align: right;
-  }
-
-  .cc-last {
-    grid-area: last;
-  }
-
-  .cc-chevron {
-    grid-area: chevron;
-    color: var(--muted);
-    text-align: right;
-  }
-
   /* Menu at the thumb: the 4 tasks in a bar at the bottom */
   body {
     padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
@@ -2494,181 +2283,8 @@ main:has(.win-back-layout.has-panel) {
   margin: 0;
 }
 
-/* This week: three actions, most urgent first (only card 1 in Retrospot red) */
-.action-cards {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1.25rem;
-  margin: 0 0 2rem;
-  padding: 0;
-  list-style: none;
-}
-
-.action-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  padding: 1.25rem;
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-top: 4px solid var(--brand);
-  border-radius: var(--radius);
-}
-
-.action-card.is-urgent {
-  border-top-color: var(--pop);
-}
-
-.action-kicker {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  color: var(--accent);
-  font-size: var(--step--1);
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.is-urgent .action-kicker {
-  color: var(--pop);
-}
-
-.action-number {
-  display: inline-grid;
-  place-items: center;
-  width: 1.8rem;
-  height: 1.8rem;
-  border-radius: 50%;
-  background: var(--accent-wash);
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.is-urgent .action-number {
-  background: var(--pop-wash);
-}
-
-.action-card h2 {
-  font-size: var(--step-1);
-  text-wrap: balance;
-}
-
-.action-text {
-  flex: 1;
-  font-family: var(--font-display);
-  font-size: var(--step-1);
-  line-height: 1.4;
-}
-
-.action-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin-top: 0.5rem;
-}
-
-/* Four key figures in one framed row */
-.key-figures {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0;
-  margin-bottom: 2rem;
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-}
-
-.key-figures div {
-  display: flex;
-  flex-direction: column; /* the number first, its label under it */
-  margin: 0;
-  padding: 1rem 1.25rem;
-  border-top: 0;
-}
-
-.key-figures div + div {
-  border-left: 1px solid var(--rule);
-}
-
-.key-figures dt {
-  order: 2;
-  font-weight: 400;
-}
-
-/* "Can I trust these numbers?": the proof in one sentence, then the link */
-.trust-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1.5rem;
-  margin-top: 2rem;
-  padding: 1rem 1.25rem;
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-}
-
-.trust-strip a {
-  font-weight: 600;
-}
-
 .persona-action {
   margin: 0.25rem 0 0.75rem;
-}
-
-@media (max-width: 52rem) {
-  .action-cards {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .key-figures {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .key-figures div:nth-child(3) {
-    border-left: 0;
-  }
-
-  .key-figures div:nth-child(n + 3) {
-    border-top: 1px solid var(--rule);
-  }
-}
-
-/* ---------- UX Lot 4: campaign estimate ---------- */
-
-/* An assumption the manager picks: in the wash of the advice box, never in red */
-.estimate {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1.25rem;
-  margin: 0 0 2rem;
-  padding: 1rem 1.25rem;
-  background: var(--accent-wash);
-  border-radius: var(--radius);
-}
-
-.estimate-rate {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  white-space: nowrap;
-}
-
-.estimate-rate select {
-  min-width: 0;
-  padding: 0.3rem 0.5rem;
-  font-weight: 650;
-}
-
-.estimate strong {
-  font-family: var(--font-display);
-  font-size: var(--step-1);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
 }
 
 @media (prefers-reduced-motion: reduce) {

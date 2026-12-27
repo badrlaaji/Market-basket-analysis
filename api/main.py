@@ -75,6 +75,7 @@ Segment = Annotated[int | None, Query(ge=0)]  # None: every segment
 Threshold = Annotated[float, Query(ge=0, le=1)]
 AtRiskSort = Literal["spend", "stake"]  # stake = 12-month spend x (1 - chance)
 ListName = Annotated[CallList, Query(alias="list")]
+CallSort = Literal["rank", "spent", "recent"]
 
 
 @asynccontextmanager
@@ -277,13 +278,14 @@ def get_calls(
     list_name: ListName = "call",
     segment: Segment = None,
     this_week: bool = False,
+    sort: CallSort = "rank",
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 100,
 ) -> CallPage:
-    """One call list, best first, without the customers already treated."""
+    """One call list, sorted, without the customers already treated."""
     totals, customers = calls.call_page(
-        data["customers"], latest, data["as_of"], list_name, segment, this_week
+        data["customers"], latest, data["as_of"], list_name, segment, this_week, sort
     )
-    rows = listed_customers(customers.head(limit), data["orders"])
+    rows = listed_customers(customers.head(limit), data)
     return CallPage(**totals, customers=rows)
 
 
@@ -294,10 +296,11 @@ def export_calls(
     list_name: ListName = "call",
     segment: Segment = None,
     this_week: bool = False,
+    sort: CallSort = "rank",
 ) -> Response:
     """The same list as a CSV file, without limit."""
     _, customers = calls.call_page(
-        data["customers"], latest, data["as_of"], list_name, segment, this_week
+        data["customers"], latest, data["as_of"], list_name, segment, this_week, sort
     )
     reasons = [list_reason(row) for row in customers.itertuples()]
     return csv_file(calls.calls_csv(customers.assign(reason=reasons)), "calls.csv")

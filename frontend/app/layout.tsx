@@ -2,9 +2,11 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import DataDate from "@/components/DataDate";
+import FindCustomer from "@/components/FindCustomer";
 import Logo from "@/components/Logo";
 import NavLinks from "@/components/NavLinks";
 import "./globals.css";
+import "./dashboard.css";
 
 export const metadata: Metadata = {
   title: "Market Basket Analysis",
@@ -43,6 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <nav aria-label="Main">
               <NavLinks />
             </nav>
+            <FindCustomer />
             <Suspense fallback={DATE_PLACEHOLDER}>
               <DataDate />
             </Suspense>
@@ -53,7 +56,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </div>
         <footer className="site-footer">
           <p className="trust-link">
-            <Link href="/model">Can I trust these numbers? →</Link>
+            <Link href="/model">Can I trust these numbers?</Link>
           </p>
           <p>
             Two years of orders from a UK online gift shop: the Online Retail II dataset, UCI

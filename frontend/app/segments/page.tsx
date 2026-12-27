@@ -1,10 +1,9 @@
 import { connection } from "next/server";
-import NextStep from "@/components/NextStep";
 import SegmentsView from "@/components/SegmentsView";
 import { fetchApi } from "@/lib/fastapi";
 import { segmentsAnswer } from "@/lib/insights";
 import { parseSegment } from "@/lib/queries";
-import type { GridCell, KReport, MapPoint, SegmentProfile, Transitions } from "@/lib/types";
+import type { CallPage, GridCell, KReport, MapPoint, SegmentProfile, Transitions } from "@/lib/types";
 
 const MAP_POINTS = 1500; // enough to see the shapes, light enough for the browser
 
@@ -17,6 +16,13 @@ export default async function SegmentsPage({ searchParams }: PageProps<"/segment
     fetchApi<KReport>("/segments/k"),
     fetchApi<Transitions>("/segments/transitions"),
   ]);
+  // How many customers to call in each group (the counts only: one row asked)
+  const calls = await Promise.all(
+    profiles.map((p) => fetchApi<CallPage>(`/calls?segment=${p.segment}&limit=1`)),
+  );
+  const toCall = Object.fromEntries(
+    profiles.map((p, i) => [p.segment, calls[i].counts.call]),
+  );
   const requested = parseSegment((await searchParams).segment);
   const initialSegment = profiles.some((p) => p.segment === requested) ? requested : null;
 
@@ -26,16 +32,12 @@ export default async function SegmentsPage({ searchParams }: PageProps<"/segment
         <h1 className="question">Who are the customers?</h1>
         <p className="answer">{segmentsAnswer(profiles)}</p>
         <p className="lede">
-          Every customer is placed in one of {profiles.length} groups, from how recently, how
-          often and how much they ordered. Pick a group to see who they are and what they buy.
+          Pick a group to see what it buys and who to call in it.
         </p>
       </header>
-      <NextStep href="/win-back" action="See who to win back">
-        Look after the Champions first, and contact the At risk customers before they stop
-        buying for good.
-      </NextStep>
       <SegmentsView
         profiles={profiles}
+        toCall={toCall}
         points={points}
         cells={cells}
         kReport={kReport}

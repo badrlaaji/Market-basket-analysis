@@ -1,155 +1,42 @@
-"use client"; // dialog, copy button and keyboard on the customer card
+"use client"; // dialog, keyboard and focus of the customer card
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import {
-  formatDate,
-  formatCount,
-  formatDaysAgo,
-  formatInt,
-  formatLift,
-  formatPercent,
-  formatPounds,
-  productName,
-} from "@/lib/format";
-import type { CardProduct, CustomerCard, Offer, RiskLevel } from "@/lib/types";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import CustomerCardBody from "@/components/CustomerCardBody";
+import { formatDate } from "@/lib/format";
+import type { CustomerCard, CustomerStatus, StatusName } from "@/lib/types";
 import { useNarrow } from "@/lib/useNarrow";
 
-const RISK_LABELS: Record<RiskLevel, string> = { high: "High", medium: "Medium", low: "Low" };
-const COPIED_MS = 2000;
+const STATUS_TEXT: Record<StatusName, string> = {
+  to_call: "",
+  called: "Called",
+  no_answer: "No answer",
+  do_not_contact: "Do not contact: this customer is on no list and in no file",
+};
 
-/** "Usually orders every 11 days. Last order 373 days ago." (or why there is no rhythm). */
-function whyNow(card: CustomerCard): string {
-  const last = `Last order ${formatDaysAgo(card.recency)}.`;
-  if (card.usual_gap_days === null) return `One order day so far, no usual rhythm yet. ${last}`;
-  return `Usually orders every ${formatInt(Math.round(card.usual_gap_days))} days. ${last}`;
-}
-
-/** "Every ~12 days, last 30 days ago" (or "Bought once, 30 days ago"). */
-function productRhythm(product: CardProduct): string {
-  const last = formatDaysAgo(product.days_since);
-  if (product.usual_gap_days === null) return `Bought once, ${last}`;
-  return `Every ~${formatInt(Math.round(product.usual_gap_days))} days, last ${last}`;
-}
-
-/** One offer: the product and why (a buying pattern, or only a best seller). */
-function OfferItem({ offer }: { offer: Offer }) {
-  const pattern = offer.kind === "pattern";
+/** What was done with this customer, and the way back. */
+function StatusLine({
+  status,
+  asOf,
+  saving,
+  onUndo,
+}: {
+  status: CustomerStatus;
+  asOf: string;
+  saving: boolean;
+  onUndo: () => void;
+}) {
+  const when = status.as_of === asOf ? "this week" : `on ${formatDate(status.as_of)}`;
   return (
-    <li className={pattern ? "offer" : "offer is-fallback"}>
-      <div>
-        <p className="offer-name">{productName(offer.description)}</p>
-        <p className="note">
-          {pattern && offer.confidence !== null && offer.lift !== null
-            ? `In ${formatPercent(offer.confidence, 0)} of the baskets with ${offer.because
-                .map(productName)
-                .join(" + ")}, ${formatLift(offer.lift)} more often than usual`
-            : "Popular with all customers"}
-        </p>
-      </div>
-      <span className={pattern ? "badge badge-pattern" : "badge"}>
-        {pattern ? "Buying pattern" : "Best seller · not a pattern"}
+    <p className="card-status">
+      <span>
+        {STATUS_TEXT[status.status]}
+        {status.status === "do_not_contact" ? "." : ` ${when}.`}
       </span>
-    </li>
-  );
-}
-
-/** The card itself: why now, three figures, what they buy, what they stopped buying, what to offer. */
-function CardBody({ card }: { card: CustomerCard }) {
-  return (
-    <>
-      <p className="card-meta">
-        <span className="chip">
-          <span className={`swatch seg-${card.segment}`} aria-hidden="true" /> {card.segment_name}
-        </span>{" "}
-        {card.country} · customer since {formatDate(card.first_order)}
-      </p>
-      <p className="card-why">
-        {whyNow(card)}{" "}
-        {card.overdue && <span className="badge badge-alert">Overdue</span>}
-      </p>
-      {card.rough_rhythm && card.usual_gap_days !== null && (
-        <p className="note">
-          A rough guide: the rhythm comes from only {formatInt(card.n_order_days)} order days.
-        </p>
-      )}
-      {card.reasons.length > 0 && (
-        <>
-          <h3>Why on the list</h3>
-          <ul className="card-reasons">
-            {card.reasons.map((reason) => (
-              <li key={reason}>{reason}</li>
-            ))}
-          </ul>
-        </>
-      )}
-
-      <dl className="card-figures">
-        <div>
-          <dt>Risk of leaving</dt>
-          <dd>{RISK_LABELS[card.risk_level]}</dd>
-          <dd className="note">
-            {formatPercent(card.proba_90d, 0)} chance of ordering within 90 days
-          </dd>
-        </div>
-        <div>
-          <dt>Spent (net)</dt>
-          <dd>{formatPounds(card.monetary_net)}</dd>
-          <dd className="note">
-            {formatCount(card.n_orders, "order")}, {formatPounds(card.average_order)} each;{" "}
-            {formatPounds(card.spend_12m)} in the last 12 months
-          </dd>
-        </div>
-        <div className="is-stake">
-          <dt>Money at stake</dt>
-          <dd>{formatPounds(card.stake)}</dd>
-        </div>
-      </dl>
-
-      <h3>What they usually buy</h3>
-      <ol className="card-list">
-        {card.products.map((product) => (
-          <li key={product.stock_code}>
-            <span>
-              {productName(product.description)}{" "}
-              {product.due && <span className="badge badge-alert">Due for reorder</span>}
-            </span>
-            <span className="code">
-              {formatCount(product.n_orders, "order")} · {productRhythm(product)}
-            </span>
-          </li>
-        ))}
-      </ol>
-      {card.products.some((product) => product.due) && (
-        <p className="note">Start the call with these: “You usually reorder them by now.”</p>
-      )}
-
-      {card.lost_products.length > 0 && (
-        <>
-          <h3>No longer bought</h3>
-          <ul className="card-list">
-            {card.lost_products.map((product) => (
-              <li key={product.stock_code}>
-                <span>{productName(product.description)}</span>
-                <span className="code">
-                  {formatCount(product.n_orders, "order")}, about every{" "}
-                  {formatInt(Math.round(product.usual_gap_days))} days, none for{" "}
-                  {formatInt(product.days_since)} days
-                </span>
-              </li>
-            ))}
-          </ul>
-          <p className="note">They kept ordering, but not these: worth asking why.</p>
-        </>
-      )}
-
-      <h3>What to offer</h3>
-      <ul className="offers">
-        {card.offers.map((offer) => (
-          <OfferItem key={offer.stock_code} offer={offer} />
-        ))}
-      </ul>
-    </>
+      <button type="button" disabled={saving} onClick={onUndo}>
+        {status.status === "do_not_contact" ? "Allow contact again" : "Undo"}
+      </button>
+    </p>
   );
 }
 
@@ -161,6 +48,10 @@ export default function CustomerPanel({
   customerId,
   card,
   error,
+  asOf,
+  saving,
+  notice,
+  onRecord,
   onClose,
   onPrevious,
   onNext,
@@ -168,6 +59,10 @@ export default function CustomerPanel({
   customerId: number;
   card: CustomerCard | null; // null while it loads
   error: string;
+  asOf: string; // date of the data
+  saving: boolean;
+  notice: ReactNode; // last action saved, with Undo
+  onRecord: (status: StatusName) => void;
   onClose: () => void;
   onPrevious: (() => void) | null; // null: first of the list
   onNext: (() => void) | null;
@@ -175,8 +70,9 @@ export default function CustomerPanel({
   const narrow = useNarrow();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const [copied, setCopied] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const loaded = card !== null && card.customer_id === customerId;
+  const status = loaded && card.status?.status !== "to_call" ? card.status : null;
 
   // Phone: open as a modal dialog; its "close" event (Escape, button) closes the card
   useEffect(() => {
@@ -184,25 +80,11 @@ export default function CustomerPanel({
     if (narrow && dialog && !dialog.open) dialog.showModal();
   }, [narrow]);
 
-  // Computer: the card takes the focus, so Tab goes to its buttons next
+  // Another customer: back to the top of the card, and the focus on its title
   useEffect(() => {
-    if (!narrow) titleRef.current?.focus({ preventScroll: true });
+    scrollRef.current?.scrollTo({ top: 0 });
+    titleRef.current?.focus({ preventScroll: true });
   }, [narrow, customerId]);
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), COPIED_MS);
-    return () => clearTimeout(timer);
-  }, [copied]);
-
-  async function copyNumber() {
-    try {
-      await navigator.clipboard.writeText(String(customerId));
-      setCopied(true);
-    } catch {
-      setCopied(false); // no clipboard (http page, permission): the number stays visible
-    }
-  }
 
   /** Phone: close the dialog (its close event calls onClose); computer: close the panel. */
   function requestClose() {
@@ -217,45 +99,93 @@ export default function CustomerPanel({
     }
   }
 
-  const titleId = `customer-${customerId}-title`;
+  const titleId = "customer-title";
   const content: ReactNode = (
-    <div className="panel-scroll">
+    <>
       <div className="panel-head">
         <h2 id={titleId} ref={titleRef} tabIndex={-1}>
           Customer <span className="num-id">{customerId}</span>
         </h2>
-        <button type="button" className="icon-button" onClick={requestClose} aria-label="Close the card">
-          ×
-        </button>
+        <div className="panel-tools">
+          <button
+            type="button"
+            className="icon-button"
+            onClick={onPrevious ?? undefined}
+            disabled={!onPrevious}
+            aria-label="Previous customer"
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={onNext ?? undefined}
+            disabled={!onNext}
+            aria-label="Next customer"
+          >
+            ›
+          </button>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={requestClose}
+            aria-label="Close the card"
+          >
+            ×
+          </button>
+        </div>
       </div>
-      <div className={loaded ? undefined : "is-loading"} aria-busy={!loaded}>
+      <div
+        ref={scrollRef}
+        className={loaded || error ? "panel-scroll" : "panel-scroll is-loading"}
+        aria-busy={!loaded && !error}
+      >
         {error && (
           <p className="error-text" role="alert">
             {error}
           </p>
         )}
-        {card && <CardBody card={card} />}
+        {status && (
+          <StatusLine
+            status={status}
+            asOf={asOf}
+            saving={saving}
+            onUndo={() => onRecord("to_call")}
+          />
+        )}
+        {card && !error && <CustomerCardBody card={card} />}
         {!card && !error && <div className="skeleton skeleton-card" />}
+        {card && !error && (
+          <p className="note">
+            The chance ranks customers well but is not an exact forecast.{" "}
+            <Link href="/model">How reliable is it?</Link>
+          </p>
+        )}
       </div>
-      <div className="panel-actions">
-        <button type="button" onClick={copyNumber}>
-          {copied ? "Copied" : "Copy number"}
-        </button>
-        <button type="button" onClick={onPrevious ?? undefined} disabled={!onPrevious}>
-          <span aria-hidden="true">←</span> Previous
-        </button>
-        <button type="button" onClick={onNext ?? undefined} disabled={!onNext}>
-          Next <span aria-hidden="true">→</span>
-        </button>
-        <span className="visually-hidden" aria-live="polite">
-          {copied ? `Customer number ${customerId} copied` : ""}
-        </span>
-      </div>
-      <p className="note panel-foot">
-        The risk level ranks customers well but is not an exact forecast.{" "}
-        <Link href="/model">How reliable is it?</Link>
-      </p>
-    </div>
+      {loaded && !status && (
+        <div className="panel-actions">
+          <button
+            type="button"
+            className="button-primary"
+            disabled={saving}
+            onClick={() => onRecord("called")}
+          >
+            Called
+          </button>
+          <button type="button" disabled={saving} onClick={() => onRecord("no_answer")}>
+            No answer
+          </button>
+          <button
+            type="button"
+            className="button-quiet"
+            disabled={saving}
+            onClick={() => onRecord("do_not_contact")}
+          >
+            Do not contact
+          </button>
+        </div>
+      )}
+    </>
   );
 
   return narrow ? (
@@ -266,6 +196,7 @@ export default function CustomerPanel({
       onClose={onClose}
     >
       {content}
+      {notice}
     </dialog>
   ) : (
     <aside className="customer-panel" aria-labelledby={titleId} onKeyDown={onKeyDown}>
