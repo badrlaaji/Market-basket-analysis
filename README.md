@@ -19,12 +19,12 @@ _Demo video (2 min): coming soon._
 
 | Basket helper (association rules) | Customer groups (clustering) | Score reliability (classification) |
 | --- | --- | --- |
-| [![The basket as a till receipt, with the products customers often add](docs/img/web-basket.png)](docs/img/web-basket.png) | [![The four customer groups in a table, and the profile of the chosen one](docs/img/web-segments.png)](docs/img/web-segments.png) | [![Share of customers who came back, per tenth of the score](docs/img/web-model.png)](docs/img/web-model.png) |
+| [![The basket as a till receipt, with the products customers often add](docs/img/web-basket.png)](docs/img/web-basket.png) | [![The four customer groups in a table, and the profile of the chosen one](docs/img/web-segments.png)](docs/img/web-segments.png) | [![Can I trust these numbers: ten groups of ten people, those who ordered again in green](docs/img/web-model.png)](docs/img/web-model.png) |
 
 <details>
 <summary>More screenshots: this week, win back with the customer card, buying patterns, dark theme, phone</summary>
 
-![This week: the calls left as a loyalty card, the last full month, who to call first, products to sell together](docs/img/web-overview.png)
+![This week: the calls left as a loyalty card, the last full month, who to call first with the rhythm of their orders, the three lists and who brings the sales](docs/img/web-overview.png)
 
 ![All buying patterns: the patterns that match and the selected one in plain words](docs/img/web-rules.png)
 
@@ -93,7 +93,7 @@ All figures are measured by the code of this repository.
 | REST API (FastAPI) | 23 endpoints; `/recommend` answers in about 9 ms (in-process); invalid parameters return `422`. |
 | Web app (Next.js) | 7 pages, one business question each, written for non-specialists: lists and tables to act on first, one chart on the home page, the technical charts in a closed analyst block. A call is recorded and the list updated in about 0.7 s. A scripted browser run in light, dark and phone width: 0 console errors, every request sent to the Next.js server only. |
 | Packaging | Docker images `mba-api` 445 MB and `mba-web` 389 MB; about 116 MiB of memory for the API and 150 MiB for the database; `compose up --build` in 57 s; only the web port is published. |
-| Tests and CI | 190 pytest tests on tiny hand-made datasets and a real PostgreSQL (load all or nothing, no duplicates, "do not contact" on every list and export), plus 15 web tests (20 product pairs checked by hand, the call list kept in the address, the month figures, actions refused from another site) with Node's test runner; 4 parallel CI jobs. |
+| Tests and CI | 190 pytest tests on tiny hand-made datasets and a real PostgreSQL (load all or nothing, no duplicates, "do not contact" on every list and export), plus 20 web tests (20 product pairs checked by hand, the call list kept in the address, the month figures, the numbers drawn on the trust page, actions refused from another site) with Node's test runner; 4 parallel CI jobs. |
 
 ## Quick start
 
@@ -176,7 +176,7 @@ Parameters are validated (for example `min_confidence` and `threshold` in [0, 1]
 | `/segments` Customers | Who are the customers? | One table: size, share of the sales, typical spending and last order, customers to call in each group (a link to their list). Profile and favourite products of the chosen group. Analysts: shares, scatter, radar, RFM grid, treemap, 90-day moves, silhouette per k |
 | `/win-back` Win back | Who do I call, and what do I say? | Four lists: this week, all to call, lost, one order only; filter by group, three orders, download for Excel; *Undo* after each action. The card says what to talk about first, why, the last orders, what they buy and what to offer; it records *Called*, *No answer* or *Do not contact*, then opens the next customer. "Customer number" in the header finds anybody. List, group, order and open card stay in the address; links of the older version still work |
 | `/results` Results | Did the calls work? | Orders within 30 days after a call, against the next customers of the list; says when the difference can be luck; last data updates |
-| `/model` (footer link: Can I trust these numbers?) | Can we trust the score? | Share of customers who came back per tenth of the score, what the score looks at. Analysts: PR and ROC curves, calibration |
+| `/model` (Can I trust these numbers?) | Can we trust the score? | A yes or no for each kind of number, then drawings: how it was checked, ten groups of ten people (pick a group), the score against a simple rule on 100 customers, expected against real, the rows set aside. Analysts: PR and ROC curves, calibration |
 
 </details>
 
@@ -217,6 +217,10 @@ docs/img/      screenshots
 Chen, D. (2012). Online Retail II [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5CG6D. Licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 Only numeric customer IDs are displayed. No re-identification is attempted.
+
+## Design credit
+
+The layout (side menu, card with its figures, tiles, icon and bar lists) is inspired by the "Financial Dashboard (Community)" file on Figma. Colours, drawings and code are this project's own.
 
 ## License
 

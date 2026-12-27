@@ -1,11 +1,12 @@
 import Link from "next/link";
+import Meter from "@/components/Meter";
 import { formatPercent, productName } from "@/lib/format";
 import type { Rule } from "@/lib/types";
 
 /** Products to put side by side or to suggest at the till, in plain words. */
 export default function PairList({ rules }: { rules: Rule[] }) {
   return (
-    <section className="panel side-panel" aria-labelledby="pairs-title">
+    <section className="panel" aria-labelledby="pairs-title">
       <h2 id="pairs-title">Sell these together</h2>
       <ul className="pair-list">
         {rules.map((rule) => (
@@ -18,10 +19,8 @@ export default function PairList({ rules }: { rules: Rule[] }) {
                 {productName(rule.consequent_name)}
               </span>
             </p>
-            <p className="pair-share">
-              <strong>{formatPercent(rule.confidence, 0)}</strong>
-              <span>take both</span>
-            </p>
+            <strong>{formatPercent(rule.confidence, 0)}</strong>
+            <Meter share={rule.confidence} tone="gold" />
           </li>
         ))}
       </ul>

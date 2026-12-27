@@ -1,6 +1,7 @@
 // No hooks and no "use client": rendered inside CallDesk (client).
 import type { MouseEvent } from "react";
 import Icon from "@/components/Icon";
+import RhythmStrip from "@/components/RhythmStrip";
 import { formatInt, formatPounds, productName } from "@/lib/format";
 import type { CallCustomer, StatusName } from "@/lib/types";
 
@@ -34,6 +35,7 @@ function Silence({ customer }: { customer: CallCustomer }) {
 /** Customers to call: why, what to talk about, what is at stake, and what was done. */
 export default function CallTable({
   customers,
+  asOf,
   caption,
   lost,
   openId,
@@ -43,6 +45,7 @@ export default function CallTable({
   onRecord,
 }: {
   customers: CallCustomer[];
+  asOf: string; // date of the data: the silence is counted up to it
   caption: string;
   lost: boolean; // lost customers have nothing at stake: show what they spent before
   openId: number | null;
@@ -103,6 +106,7 @@ export default function CallTable({
               </td>
               <td role="cell" className="call-why">
                 <Silence customer={customer} />
+                <RhythmStrip orders={customer.orders} asOf={asOf} />
               </td>
               <td role="cell" className="call-ask">
                 {customer.ask_about ? productName(customer.ask_about) : "Their last order"}

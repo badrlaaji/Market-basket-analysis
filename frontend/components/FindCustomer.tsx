@@ -1,3 +1,5 @@
+import Icon from "@/components/Icon";
+
 /** A customer is on the phone: their number opens their card. A plain form, no JavaScript. */
 export default function FindCustomer() {
   return (
@@ -12,11 +14,13 @@ export default function FindCustomer() {
         inputMode="numeric"
         pattern="[0-9]{1,9}"
         title="A customer number has digits only"
-        placeholder="Customer number…"
+        placeholder="Customer no…"
         autoComplete="off"
         required
       />
-      <button type="submit">Find</button>
+      <button type="submit" aria-label="Find the customer">
+        <Icon name="search" />
+      </button>
     </form>
   );
 }

@@ -1,5 +1,5 @@
 // Figures of the dashboard, computed from the API data.
-import type { HandledCustomer, Month, Rule, StatusName, Week } from "@/lib/types";
+import type { HandledCustomer, Month, OrderDay, Rule, StatusName, Week } from "@/lib/types";
 
 export type Figure = { value: number; change: number | null }; // change: 0.03 = +3 % in a year
 export type MonthFigures = {
@@ -54,4 +54,41 @@ export function pairs(rules: Rule[], count: number): Rule[] {
     if (!kept || rule.confidence > kept.confidence) best.set(key, rule);
   }
   return [...best.values()].slice(0, count);
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Order days as places on a line: 0 = `days` before the data date, 1 = the data date. */
+export function rhythm(orders: OrderDay[], asOf: string, days: number): number[] {
+  const end = Date.parse(asOf);
+  return orders
+    .map((order) => 1 - (end - Date.parse(order.day)) / DAY_MS / days)
+    .filter((place) => place >= 0);
+}
+
+const MONTH_NAMES = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+
+export type SeasonRow = {
+  label: string; // "Jan"
+  now: number | null; // sales of a complete month of the last year
+  partial: number | null; // sales of a month the data covers only in part
+  before: number | null; // same month a year before
+};
+
+/** The last year of the data month by month, beside the year before. */
+export function seasons(months: Month[]): { year: number; rows: SeasonRow[] } {
+  const year = Math.max(...months.map((month) => Number(month.month.slice(0, 4))));
+  const rows = MONTH_NAMES.map((label, i) => {
+    const find = (y: number) =>
+      months.find((month) => month.month === `${y}-${String(i + 1).padStart(2, "0")}`);
+    const now = find(year);
+    const before = find(year - 1);
+    return {
+      label,
+      now: now?.complete ? now.revenue : null,
+      partial: now && !now.complete ? now.revenue : null,
+      before: before?.complete ? before.revenue : null,
+    };
+  });
+  return { year, rows };
 }

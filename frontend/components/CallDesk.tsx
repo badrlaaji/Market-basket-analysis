@@ -12,7 +12,7 @@ import type { CallPage, SegmentProfile, StatusName } from "@/lib/types";
 import { useCalls } from "@/lib/useCalls";
 import { useCustomerCard } from "@/lib/useCustomerCard";
 
-const HOME_ROWS = 8; // the home shows the top of the week, the rest is one click away
+const HOME_ROWS = 6; // the home shows the top of the week, the rest is one click away
 const TOAST_MS = 8000;
 
 const SAVED: Record<StatusName, string> = {
@@ -135,27 +135,26 @@ export default function CallDesk({
       week={page.week}
       handled={page.handled}
       stake={weekStake}
-      title={home ? "h1" : "h2"}
       onStart={firstId === null ? null : () => open(firstId)}
-    />
+    >
+      {summary}
+    </StampCard>
   );
 
   return (
     <>
-      {home ? (
-        <div className="desk-top">
-          {stamps}
-          {summary}
-        </div>
-      ) : (
-        stamps
-      )}
+      {!home && stamps}
       <div className={home || openId !== null ? "desk has-side" : "desk"}>
+        <div className="desk-left">
+        {home && stamps}
         <section className="desk-main panel" aria-labelledby="calls-title">
           {home ? (
             <div className="desk-head">
               <h2 id="calls-title">Who to call first</h2>
-              <p className="note">The most money at stake first</p>
+              <p className="note">
+                Most money at stake first. In the drawing, a line is an order of the last two years,
+                red is the silence since.
+              </p>
             </div>
           ) : (
             <>
@@ -184,6 +183,7 @@ export default function CallDesk({
           {rows.length > 0 ? (
             <CallTable
               customers={rows}
+              asOf={page.as_of}
               caption={`${LIST_TITLES[state.list]}, ${formatInt(rows.length)} shown`}
               lost={state.list === "lost"}
               openId={openId}
@@ -256,6 +256,7 @@ export default function CallDesk({
           </details>
         )}
       </section>
+      </div>
 
       {openId !== null ? (
         <CustomerPanel

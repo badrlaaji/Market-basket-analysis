@@ -1,0 +1,321 @@
+/* Frame of every page: a side menu on a computer, a bar at the thumb on a phone. */
+
+body {
+  background: var(--canvas);
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: 5.75rem minmax(0, 1fr);
+  max-width: 100rem;
+  min-height: calc(100vh - 2.5rem);
+  margin: 1.25rem auto;
+  border-radius: 2.5rem;
+  background: var(--shell);
+  box-shadow: var(--shadow);
+}
+
+.site-header {
+  border-right: 1px solid var(--rule);
+}
+
+/* The menu stays in view while the page scrolls */
+.site-header-inner {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  max-height: 100vh;
+  min-height: min(calc(100vh - 2.5rem), 52rem);
+  padding: 1.75rem 0.6rem 1.5rem;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-decoration: none;
+}
+
+.brand svg {
+  flex: none;
+  width: 38px;
+  height: 38px;
+}
+
+.logo-bag {
+  fill: var(--pop);
+}
+
+.logo-dot {
+  fill: var(--on-coral);
+}
+
+.nav {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.65rem 0.25rem;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+  text-decoration: none;
+  transition: background-color 150ms ease-out;
+}
+
+.nav a:hover {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+.nav a[aria-current] {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.nav-icon {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Find a customer who is on the phone */
+.find {
+  position: relative;
+  display: flex;
+}
+
+.find input[type="search"] {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.3rem 3rem 0.3rem 0.9rem;
+  border: 1.5px solid var(--control);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-size: var(--step-0); /* 16px: no zoom on a phone */
+}
+
+.find button {
+  position: absolute;
+  inset: 0.25rem 0.25rem 0.25rem auto;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--radius-sm) - 3px);
+  background: var(--cta);
+  color: var(--on-cta);
+}
+
+.side-foot {
+  display: grid;
+  gap: 0.9rem;
+  margin-top: auto;
+  justify-items: center;
+  text-align: center;
+}
+
+/* "Data as of 9 Dec 2011": every "days ago" counts from this date */
+.data-date {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-date strong {
+  display: block;
+  color: var(--ink);
+}
+
+.data-date.is-placeholder {
+  visibility: hidden;
+}
+
+.side-trust {
+  display: none;
+}
+
+.shell-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.shell-main #content {
+  flex: 1;
+}
+
+.shell-main main {
+  max-width: none;
+  padding: 2.25rem clamp(1rem, 2.4vw, 2.5rem) 2.5rem;
+}
+
+.site-footer {
+  width: 100%;
+  max-width: none;
+  padding: 0 clamp(1rem, 2.4vw, 2.5rem) 2rem;
+}
+
+/* Between the phone and the wide screen, the menu is a rail: the field needs the full menu */
+@media (min-width: 52.01rem) and (max-width: 87.99rem) {
+  .site-header .brand-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .shell {
+    position: relative;
+    margin-inline: 1.25rem;
+  }
+
+  .site-header-inner {
+    position: static;
+    max-height: none;
+  }
+
+  .site-header nav {
+    position: sticky;
+    top: 1rem;
+  }
+
+  .find {
+    position: absolute;
+    top: 2.1rem;
+    right: clamp(1rem, 2.4vw, 2.5rem);
+    width: 12rem;
+  }
+}
+
+@media (min-width: 88rem) {
+  .shell {
+    grid-template-columns: 13.25rem minmax(0, 1fr);
+    width: calc(100% - 2.5rem);
+  }
+
+  .site-header-inner {
+    padding: 2.25rem 1rem 1.75rem;
+  }
+
+  .brand {
+    justify-content: flex-start;
+  }
+
+  .nav a {
+    flex-direction: row;
+    gap: 0.9rem;
+    padding: 0.7rem 0.8rem;
+    font-size: 0.9375rem;
+  }
+
+  .side-trust {
+    display: grid;
+    gap: 0.7rem;
+    justify-items: center;
+    color: var(--ink-2);
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+
+  .side-trust svg {
+    width: 5.5rem;
+    height: auto;
+  }
+}
+
+/* Phone: logo, field and date on one line; the menu at the thumb */
+@media (max-width: 52rem) {
+  body {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+
+  .shell {
+    display: block;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .site-header {
+    border: 0;
+  }
+
+  .site-header-inner {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 0;
+    padding: 0.75rem 1rem 0;
+  }
+
+  .brand-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .find {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .side-foot {
+    margin: 0;
+    text-align: right;
+  }
+
+  .site-header nav {
+    position: fixed;
+    z-index: 20;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding: 0.3rem 0.4rem calc(0.3rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--rule);
+    background: var(--surface);
+  }
+
+  .nav {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.2rem;
+  }
+
+  .nav a {
+    padding: 0.45rem 0.1rem;
+  }
+
+  .shell-main main {
+    padding-top: 1.25rem;
+  }
+}

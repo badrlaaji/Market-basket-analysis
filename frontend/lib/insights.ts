@@ -123,21 +123,6 @@ export function segmentsAnswer(profiles: SegmentProfile[]): string {
   );
 }
 
-/** Calibration bin with the highest predicted chance: the best-scored customers. */
-export function topDecile(bins: CalibrationBin[]): CalibrationBin {
-  return bins.reduce((best, bin) => (bin.proba_mean > best.proba_mean ? bin : best));
-}
-
-/** /model answer: what happened to the customers the score ranked first. */
-export function modelAnswer(m: ModelMetrics, bins: CalibrationBin[]): string {
-  const top = topDecile(bins);
-  return (
-    `Of the ${formatPercent(1 / bins.length, 0)} of customers with the highest score, ` +
-    `${formatPercent(top.rate, 0)} ordered again within ${m.horizon_days} days, against ` +
-    `${formatPercent(m.positive_rate_test, 0)} of all customers.`
-  );
-}
-
 /** The honest part: probabilities shifted by the season of the test window. */
 export function seasonNote(m: ModelMetrics, months: Month[]): string {
   // Months that start inside [test month, test date + horizon)

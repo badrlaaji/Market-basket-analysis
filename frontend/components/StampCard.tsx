@@ -1,5 +1,7 @@
 // No hooks and no "use client": rendered inside CallDesk (client).
+import type { ReactNode } from "react";
 import Icon from "@/components/Icon";
+import Meter from "@/components/Meter";
 import { slots, type Slot } from "@/lib/dashboard";
 import { formatPounds } from "@/lib/format";
 import type { HandledCustomer, Week } from "@/lib/types";
@@ -25,19 +27,19 @@ function summary(week: Week, handled: HandledCustomer[]): string {
   return `${parts.filter(Boolean).join(", ")}.`;
 }
 
-/** The week as the shop's loyalty card: one stamp per customer dealt with, one button to go on. */
+/** The week as the shop's loyalty card, with the figures beside it and the button to go on. */
 export default function StampCard({
   week,
   handled,
   stake,
-  title: Title,
   onStart,
+  children,
 }: {
   week: Week;
   handled: HandledCustomer[];
   stake: number | null; // money at stake in the calls left; null: not known on this list
-  title: "h1" | "h2";
   onStart: (() => void) | null; // null: nobody left to call
+  children?: ReactNode; // home: the figures of the month
 }) {
   // The key names the kind and its rank: only a new stamp is added to the page, and drops in
   const seen: Partial<Record<Slot, number>> = {};
@@ -45,33 +47,48 @@ export default function StampCard({
     seen[slot] = (seen[slot] ?? 0) + 1;
     return { key: `${slot}-${seen[slot]}`, className: SLOT_CLASS[slot] };
   });
+  const total = week.done + week.left;
+
   return (
-    <section className={Title === "h1" ? "stamp-card is-large" : "stamp-card"}>
-      <div className="stamp-text">
-        <Title className="stamp-title">
+    <section
+      className={children ? "panel week-panel has-figures" : "panel week-panel"}
+      aria-labelledby="week-title"
+    >
+      <div className="stamp-card">
+        <h2 id="week-title" className="stamp-title">
           {week.left === 0
             ? "This week’s calls are done"
-            : `${week.left} ${week.done > 0 ? "more " : ""}${week.left === 1 ? "customer" : "customers"} to call this week`}
-        </Title>
+            : `${week.left} ${week.done > 0 ? "more " : ""}${week.left === 1 ? "customer" : "customers"} to call`}
+        </h2>
+        <div className="stamps" aria-hidden="true">
+          {stamps.map(({ key, className }) => (
+            <span key={key} className={className} />
+          ))}
+        </div>
         <p>
-          {week.done > 0 && `${summary(week, handled)} `}
-          {week.left > 0 &&
-            stake !== null &&
-            `${formatPounds(stake)} of yearly sales could go with them.`}
-          {week.left === 0 && " The next ones arrive with the next sales."}
+          {week.left === 0
+            ? "The next ones arrive with the next sales."
+            : stake !== null && `${formatPounds(stake)} of yearly sales could go with them`}
         </p>
       </div>
-      <div className="stamps" aria-hidden="true">
-        {stamps.map(({ key, className }) => (
-          <span key={key} className={className} />
-        ))}
+      {children}
+      <div className="week-progress">
+        <div>
+          <Meter share={total > 0 ? week.done / total : 0} />
+          <p>
+            <span>{week.done > 0 ? summary(week, handled) : "Calls done this week"}</span>
+            <strong>
+              {week.done} / {total}
+            </strong>
+          </p>
+        </div>
+        {onStart && (
+          <button type="button" className="button-primary stamp-start" onClick={onStart}>
+            <Icon name="phone" />
+            {week.done > 0 ? "Call the next one" : "Start calling"}
+          </button>
+        )}
       </div>
-      {onStart && (
-        <button type="button" className="button-primary stamp-start" onClick={onStart}>
-          <Icon name="phone" />
-          {week.done > 0 ? "Call the next one" : "Start calling"}
-        </button>
-      )}
     </section>
   );
 }

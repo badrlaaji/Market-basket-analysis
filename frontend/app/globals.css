@@ -1,19 +1,28 @@
 /* Design tokens: a gift shop. Shopfront green for the structure,
    one Retrospot red for the main actions. Data colours are separate (validated). */
 :root {
-  --bg: #f4f6f3;
+  --canvas: #e7ece9; /* behind the sheet */
+  --shell: #fcfdfc; /* the sheet: menu and page */
+  --bg: #f3f6f4; /* quiet fills inside a card */
   --surface: #ffffff;
   --ink: #1a2420;
   --ink-2: #43514b;
   --muted: #5f6d67;
-  --rule: #d8dfdb;
-  --brand: #17453a; /* shopfront: header */
+  --rule: #e2e8e4;
+  --control: #8b9a93; /* border of fields and buttons (3:1) */
+  --brand: #17453a; /* shopfront green: the stamp card */
+  --brand-2: #2c7862; /* its light end */
   --on-brand: #f2f6f3;
   --accent: #1d6a53; /* links, meters, selected states */
   --accent-soft: #8cbcab;
   --accent-wash: #e2efe8;
   --pop: #bf3a32; /* Retrospot red: main buttons, active page, logo */
   --on-pop: #ffffff;
+  --cta: #ffc145; /* the one button to press */
+  --on-cta: #2b2107;
+  --coral: #c8452f;
+  --coral-2: #a5321f;
+  --on-coral: #ffffff;
   --pop-wash: #f8e9e7;
   --loss: #9e3a2a; /* negative net spend only */
   --focus: #bf3a32;
@@ -24,6 +33,10 @@
   --series-3: #1baf7a;
   --series-4: #eda100;
   --context: #c5ccd6; /* everything that is not the highlighted data */
+  --context-ink: #98a3ad; /* its darker step, for a thin line */
+  --track: #edf1ee; /* empty part of a bar */
+  --person-off: #c3cdc8; /* a person who did not come back */
+  --gold: #b7791f;
   --gridline: #e6e9ee;
   /* Lift, low to high (ordinal ramp, one hue) */
   --lift-0: #86b6ef;
@@ -32,36 +45,44 @@
   --lift-3: #1c5cab;
   --lift-4: #104281;
 
-  /* System fonts only: a book serif for answers and big numbers, the UI sans for the rest */
+  /* System fonts only: a round face for titles and big numbers where the system has one */
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", P052, Georgia,
-    serif;
+  --font-display: ui-rounded, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   --font-receipt: ui-monospace, "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace;
   --step--1: 0.875rem;
   --step-0: 1rem;
   --step-1: 1.25rem;
   --step-2: 1.75rem;
   --step-3: 2.6rem;
-  --radius: 10px; /* panels */
-  --radius-sm: 6px; /* controls */
+  --radius: 22px; /* cards */
+  --radius-sm: 10px; /* controls */
+  --shadow: 0 16px 24px rgb(0 0 0 / 0.06), 0 2px 6px rgb(0 0 0 / 0.04), 0 0 1px rgb(0 0 0 / 0.08);
   --page: 84rem;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0e1613;
+    --canvas: #080d0b;
+    --shell: #0f1714;
+    --bg: #101916;
     --surface: #15201c;
     --ink: #e4ebe7;
     --ink-2: #b3c0ba;
     --muted: #8d9c96;
     --rule: #283832;
-    --brand: #0f2e26;
+    --control: #6b7d75;
+    --brand: #123a30;
+    --brand-2: #225a4b;
     --on-brand: #e4ebe7;
     --accent: #6cc2a3;
     --accent-soft: #2e6b58;
     --accent-wash: #1a2f28;
     --pop: #ee7b70;
     --on-pop: #1d0f0d;
+    --cta: #f2b843;
+    --coral: #a83c2a;
+    --coral-2: #7f2a1c;
+    --shadow: 0 0 0 1px var(--rule);
     --pop-wash: #3a201d;
     --loss: #e58b78;
     --focus: #ee7b70;
@@ -71,6 +92,10 @@
     --series-3: #199e70;
     --series-4: #c98500;
     --context: #3a4554;
+    --context-ink: #6d7a8a;
+    --track: #24312c;
+    --person-off: #40504a;
+    --gold: #e0a33a;
     --gridline: #232c39;
     --lift-0: #184f95;
     --lift-1: #256abf;
@@ -163,94 +188,6 @@ p {
   margin: 0;
 }
 
-/* Header: the shopfront, in brand green */
-.site-header {
-  background: var(--brand);
-  color: var(--on-brand);
-}
-
-.site-header :focus-visible {
-  outline-color: var(--on-brand); /* red on green would be too faint */
-}
-
-.site-header-inner {
-  max-width: var(--page);
-  margin: 0 auto;
-  padding: 0 1rem;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 2rem;
-}
-
-/* "Data as of 9 Dec 2011": every "days ago" counts from this date */
-.data-date {
-  margin-left: auto;
-  padding: 0.3rem 0.8rem;
-  border: 1px solid rgb(255 255 255 / 0.35);
-  border-radius: 999px;
-  font-size: var(--step--1);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.data-date.is-placeholder {
-  visibility: hidden;
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.8rem 0;
-  color: var(--on-brand);
-  font-family: var(--font-display);
-  font-size: 1.3rem;
-  text-decoration: none;
-}
-
-.brand svg {
-  flex: none;
-  width: 30px;
-  height: 30px;
-}
-
-.logo-bag {
-  fill: var(--pop);
-}
-
-.logo-dot {
-  fill: #fff;
-}
-
-.nav {
-  display: flex;
-  flex-wrap: wrap;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.nav a {
-  display: block;
-  padding: 1.05rem 0.75rem 0.95rem;
-  color: var(--on-brand);
-  opacity: 0.82;
-  text-decoration: none;
-  border-bottom: 3px solid transparent;
-}
-
-.nav a:hover {
-  opacity: 1;
-  background: rgb(255 255 255 / 0.07);
-}
-
-.nav a[aria-current] {
-  opacity: 1;
-  font-weight: 600;
-  border-bottom-color: #f08a80; /* light Retrospot red: readable on the green */
-}
-
 /* Page frame */
 main {
   max-width: var(--page);
@@ -276,7 +213,7 @@ main {
   max-width: 30ch;
   font-family: var(--font-display);
   font-size: var(--step-3);
-  font-weight: 400;
+  font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.01em;
   text-wrap: balance;
@@ -566,17 +503,17 @@ button:disabled {
 /* The main action of a block: Retrospot red, one per block at most */
 .button-primary,
 .button.button-primary {
-  background: var(--pop);
-  border-color: var(--pop);
-  color: var(--on-pop);
-  font-weight: 600;
+  background: var(--cta);
+  border-color: var(--cta);
+  color: var(--on-cta);
+  font-weight: 650;
 }
 
 .button-primary:hover,
 .button.button-primary:hover {
-  color: var(--on-pop);
-  border-color: var(--pop);
-  filter: brightness(1.08);
+  color: var(--on-cta);
+  border-color: var(--cta);
+  filter: brightness(1.06);
 }
 
 /* Basket page */
@@ -589,8 +526,8 @@ button:disabled {
 
 .panel {
   background: var(--surface);
-  border: 1px solid var(--rule);
   border-radius: var(--radius);
+  box-shadow: var(--shadow);
   padding: 1.25rem;
 }
 
@@ -1619,7 +1556,7 @@ tr.is-selected > * {
 /* Persona card: who the group is, in one line, then its share */
 .persona .persona-share {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 700;
   font-size: var(--step-1);
   line-height: 1.35;
 }
@@ -1719,7 +1656,7 @@ tr.is-selected > * {
 
 .receipt-head h2 {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 700;
   font-size: var(--step-2);
 }
 
@@ -2085,95 +2022,6 @@ tr.is-selected > * {
 
 .customer-dialog::backdrop {
   background: rgb(0 0 0 / 0.4);
-}
-
-.nav-icon {
-  display: none;
-}
-
-@media (max-width: 52rem) {
-  /* Menu at the thumb: the 4 tasks in a bar at the bottom */
-  body {
-    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
-  }
-
-  .site-header nav {
-    position: fixed;
-    z-index: 20;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    padding-bottom: env(safe-area-inset-bottom);
-    background: var(--surface);
-    border-top: 1px solid var(--rule);
-  }
-
-  .nav {
-    flex-wrap: nowrap;
-  }
-
-  .nav li {
-    flex: 1;
-  }
-
-  .nav a {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.15rem;
-    padding: 0.5rem 0.25rem;
-    border-top: 3px solid transparent;
-    border-bottom: 0;
-    color: var(--ink-2);
-    opacity: 1;
-    font-size: 0.75rem;
-  }
-
-  .nav a:hover {
-    background: var(--bg);
-  }
-
-  .nav a[aria-current] {
-    border-top-color: var(--pop);
-    color: var(--pop);
-    font-weight: 650;
-  }
-
-  .site-header nav :focus-visible {
-    outline-color: var(--focus); /* the bar is light: the red ring shows */
-  }
-
-  .nav-icon {
-    display: block;
-    width: 1.4rem;
-    height: 1.4rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.8;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  .data-date {
-    padding: 0.2rem 0.6rem;
-    font-size: 0.75rem;
-  }
-}
-
-/* Small phone: the logo alone, so the date fits on the same line */
-@media (max-width: 30rem) {
-  .brand-name {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .brand {
-    padding: 0.6rem 0;
-  }
 }
 
 /* ---------- UX Lot 3: Sell more, This week, Customers ---------- */

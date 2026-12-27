@@ -1,4 +1,4 @@
-import RevenueChart from "@/components/RevenueChart";
+import SeasonChart from "@/components/SeasonChart";
 import { formatInt, formatMonth, formatPounds } from "@/lib/format";
 import { seasonalityInsight } from "@/lib/insights";
 import type { Month } from "@/lib/types";
@@ -8,9 +8,9 @@ export default function SalesPanel({ months }: { months: Month[] }) {
   const partial = months.filter((month) => !month.complete);
   return (
     <section className="panel chart-panel" aria-labelledby="revenue-title">
-      <h2 id="revenue-title">Sales per month</h2>
+      <h2 id="revenue-title">Your season</h2>
       <p className="lede-small">{seasonalityInsight(months)}</p>
-      <RevenueChart months={months} />
+      <SeasonChart months={months} />
       <p className="note">
         Cancelled orders are removed, partial returns are not subtracted.
         {partial.map((month) => (

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 // Same breakpoint as globals.css: below it, the list becomes cards and the menu goes down
-const NARROW = "(max-width: 70rem)";
+const NARROW = "(max-width: 80rem)";
 
 function subscribe(onChange: () => void): () => void {
   const query = window.matchMedia(NARROW);

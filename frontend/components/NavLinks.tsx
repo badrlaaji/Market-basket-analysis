@@ -4,12 +4,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
-// 24 × 24 line icons, shown only in the phone's bottom bar (decorative: the label says it)
+// 24 × 24 line icons (decorative: the label says it)
 const ICONS: Record<string, ReactNode> = {
   "/": (
     <>
-      <rect x="4" y="5" width="16" height="15" rx="2" />
-      <path d="M4 10h16M9 3v4M15 3v4" />
+      <path d="M3.5 20.5V3.5M3.5 20.5h17" />
+      <path d="M7.3 13.7c2.2-2 3.8-3.2 5.6-4.8l1.1 4.4 4.9-4.1" />
     </>
   ),
   "/win-back": (
@@ -17,11 +17,17 @@ const ICONS: Record<string, ReactNode> = {
   ),
   "/basket": (
     <>
-      <path d="M5 8h14l-1.5 12h-11z" />
-      <path d="M9 8V6a3 3 0 0 1 6 0v2" />
+      <circle cx="9.6" cy="19.2" r="0.9" />
+      <circle cx="17.9" cy="19.2" r="0.9" />
+      <path d="M3.5 4h3l2 10.2a1.5 1.5 0 0 0 1.5 1.2h7.4a1.5 1.5 0 0 0 1.5-1.2l1.2-6.4H7.3" />
     </>
   ),
-  "/results": <path d="M4 20V4M4 20h16M8 16v-4M12.5 16V8M17 16v-6" />,
+  "/results": (
+    <>
+      <circle cx="12" cy="8.7" r="5.7" />
+      <path d="M8.9 14.2l-1 7.5 4.1-2.5 4.1 2.5-1-7.5" />
+    </>
+  ),
   "/segments": (
     <>
       <circle cx="9" cy="8" r="3" />
