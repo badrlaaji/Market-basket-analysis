@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import CallFilters from "@/components/CallFilters";
 import CallTable from "@/components/CallTable";
 import CustomerPanel from "@/components/CustomerPanel";
-import WeekCard from "@/components/WeekCard";
+import StampCard from "@/components/StampCard";
 import { callsQuery, callsSearch, PAGE_SIZE, type CallState, type ListTab } from "@/lib/calls";
 import { formatCount, formatInt, formatPounds } from "@/lib/format";
 import type { CallPage, SegmentProfile, StatusName } from "@/lib/types";
@@ -21,12 +21,16 @@ const SAVED: Record<StatusName, string> = {
   do_not_contact: "will not be listed again",
   to_call: "is back on the list",
 };
-// What to do with each list, in one sentence
-const ADVICE: Record<ListTab, string> = {
-  week: "The customers with the most money at stake. Call them one by one, then say what happened.",
-  call: "Every regular customer who is late or may stop buying, the most at stake first.",
+const LIST_TITLES: Record<ListTab, string> = {
+  week: "Calls of this week",
+  call: "All to call",
+  lost: "Lost customers",
+  one_order: "One order only",
+};
+// What to do with the lists that are not worth a call each
+const ADVICE: Partial<Record<ListTab, string>> = {
   lost: "No order for over a year. One offer sent to the whole list costs less than a call each.",
-  one_order: "One order only, 90 days ago or more. A small discount can start the habit.",
+  one_order: "One order, 90 days ago or more. A small discount can start the habit.",
 };
 
 /** The call list and, beside it, the open customer card (or the children: the home widgets). */
@@ -35,12 +39,14 @@ export default function CallDesk({
   initialState,
   initialPage,
   profiles,
+  summary,
   children,
 }: {
   home?: boolean;
   initialState: CallState;
   initialPage: CallPage;
   profiles: SegmentProfile[];
+  summary?: ReactNode; // home: the figures of the month, beside the stamps
   children?: ReactNode;
 }) {
   const [state, setState] = useState(initialState);
@@ -59,6 +65,11 @@ export default function CallDesk({
   const nextId = place < 0 ? null : (page.customers[place + 1]?.customer_id ?? null);
   const { card, error: cardError, update } = useCustomerCard(openId, nextId);
   const total = state.list === "week" ? page.customers.length : page.total;
+
+  // The calls of the week are all loaded, unless a group is chosen or another list is open
+  const wholeWeek = state.list === "week" && state.segment === null;
+  const weekStake = wholeWeek ? page.customers.reduce((sum, c) => sum + c.stake, 0) : null;
+  const firstId = page.customers[0]?.customer_id ?? null;
 
   // The address keeps the filters: a shared link or Back gives the same list
   const search = callsSearch(state);
@@ -114,33 +125,55 @@ export default function CallDesk({
     </div>
   );
 
-  return (
-    <div className={home || openId !== null ? "desk has-side" : "desk"}>
-      <section className="desk-main panel" aria-labelledby="calls-title">
-        <div className="desk-head">
-          <div>
-            <h2 id="calls-title">{home ? "Call these customers this week" : "Call list"}</h2>
-            <p className="note">
-              {formatPounds(page.stake)} a year at stake with {formatCount(page.total, "customer")}.
-            </p>
-          </div>
-          <WeekCard week={page.week} handled={page.handled} />
-        </div>
+  const advice =
+    state.list === "call"
+      ? `${formatPounds(page.stake)} a year at stake with ${formatCount(page.total, "customer")}.`
+      : ADVICE[state.list];
 
-        {!home && (
-          <>
-            <CallFilters
-              state={state}
-              page={page}
-              profiles={profiles}
-              onChange={(change) => {
-                setState((current) => ({ ...current, ...change }));
-                setLimit(PAGE_SIZE);
-              }}
-            />
-            <p className="desk-advice">{ADVICE[state.list]}</p>
-          </>
-        )}
+  const stamps = (
+    <StampCard
+      week={page.week}
+      handled={page.handled}
+      stake={weekStake}
+      title={home ? "h1" : "h2"}
+      onStart={firstId === null ? null : () => open(firstId)}
+    />
+  );
+
+  return (
+    <>
+      {home ? (
+        <div className="desk-top">
+          {stamps}
+          {summary}
+        </div>
+      ) : (
+        stamps
+      )}
+      <div className={home || openId !== null ? "desk has-side" : "desk"}>
+        <section className="desk-main panel" aria-labelledby="calls-title">
+          {home ? (
+            <div className="desk-head">
+              <h2 id="calls-title">Who to call first</h2>
+              <p className="note">The most money at stake first</p>
+            </div>
+          ) : (
+            <>
+              <h2 id="calls-title" className="visually-hidden">
+                {LIST_TITLES[state.list]}
+              </h2>
+              <CallFilters
+                state={state}
+                page={page}
+                profiles={profiles}
+                onChange={(change) => {
+                  setState((current) => ({ ...current, ...change }));
+                  setLimit(PAGE_SIZE);
+                }}
+              />
+              {advice && <p className="desk-advice">{advice}</p>}
+            </>
+          )}
         {error && (
           <p className="error-text desk-error" role="alert">
             {error}
@@ -151,7 +184,7 @@ export default function CallDesk({
           {rows.length > 0 ? (
             <CallTable
               customers={rows}
-              caption={`${ADVICE[state.list]} ${formatInt(rows.length)} shown.`}
+              caption={`${LIST_TITLES[state.list]}, ${formatInt(rows.length)} shown`}
               lost={state.list === "lost"}
               openId={openId}
               leaving={leaving}
@@ -241,7 +274,8 @@ export default function CallDesk({
         children && <div className="desk-side">{children}</div>
       )}
 
-      {notice}
-    </div>
+        {notice}
+      </div>
+    </>
   );
 }

@@ -1,10 +1,34 @@
 // No hooks and no "use client": rendered inside CallDesk (client).
-import { formatDaysAgo, formatPounds, productName } from "@/lib/format";
+import type { MouseEvent } from "react";
+import Icon from "@/components/Icon";
+import { formatInt, formatPounds, productName } from "@/lib/format";
 import type { CallCustomer, StatusName } from "@/lib/types";
 
-/** Most customers are in the United Kingdom: its short name keeps a row on two lines. */
+/** Most customers are in the United Kingdom: its short name keeps the line short. */
 function shortCountry(country: string): string {
   return country === "United Kingdom" ? "UK" : country;
+}
+
+/** Why call, in two lines: how long the silence is, and what was usual. */
+function Silence({ customer }: { customer: CallCustomer }) {
+  const { recency, usual_gap_days: gap, missed_orders: missed } = customer;
+  if (gap === null) {
+    return (
+      <>
+        <strong>Ordered once</strong>
+        <span className="call-sub">{formatInt(recency)} days ago</span>
+      </>
+    );
+  }
+  return (
+    <>
+      <strong>{formatInt(recency)} days silent</strong>
+      <span className="call-sub">
+        Usually every {formatInt(Math.round(gap))} days
+        {missed > 1 && `, ${formatInt(missed)} missed`}
+      </span>
+    </>
+  );
 }
 
 /** Customers to call: why, what to talk about, what is at stake, and what was done. */
@@ -27,6 +51,11 @@ export default function CallTable({
   onOpen: (id: number) => void;
   onRecord: (id: number, status: StatusName) => void;
 }) {
+  /** The whole row opens the card with a mouse; the number is the button for the keyboard. */
+  function onRowClick(event: MouseEvent<HTMLTableRowElement>, id: number) {
+    if (!(event.target as HTMLElement).closest("button")) onOpen(id);
+  }
+
   // The roles are repeated because the phone layout (display: grid) drops them in some browsers
   return (
     <table className="call-table" role="table">
@@ -39,7 +68,9 @@ export default function CallTable({
           <th scope="col" role="columnheader" className="num">
             {lost ? "Spent before" : "At stake"}
           </th>
-          <th scope="col" role="columnheader">What happened</th>
+          <th scope="col" role="columnheader">
+            <span className="visually-hidden">What happened</span>
+          </th>
         </tr>
       </thead>
       <tbody role="rowgroup">
@@ -47,7 +78,13 @@ export default function CallTable({
           const id = customer.customer_id;
           const classes = [id === openId && "is-selected", id === leaving && "is-leaving"];
           return (
-            <tr key={id} role="row" className={classes.filter(Boolean).join(" ") || undefined}>
+            <tr
+              key={id}
+              role="row"
+              className={classes.filter(Boolean).join(" ") || undefined}
+              style={{ viewTransitionName: `call-${id}` }}
+              onClick={(event) => onRowClick(event, id)}
+            >
               <td role="cell" className="call-who">
                 <button
                   type="button"
@@ -65,42 +102,35 @@ export default function CallTable({
                 </span>
               </td>
               <td role="cell" className="call-why">
-                {customer.missed_orders > 1 && !lost ? (
-                  <>
-                    <strong>{customer.missed_orders} orders missed.</strong> {customer.reason}
-                  </>
-                ) : (
-                  customer.reason
-                )}
+                <Silence customer={customer} />
               </td>
               <td role="cell" className="call-ask">
                 {customer.ask_about ? productName(customer.ask_about) : "Their last order"}
               </td>
-              <td
-                role="cell"
-                className="num call-stake"
-                title={`Last order ${formatDaysAgo(customer.recency)}`}
-              >
+              <td role="cell" className="num call-stake">
                 {formatPounds(lost ? customer.monetary_net : customer.stake)}
               </td>
               <td role="cell" className="call-actions">
-                <button
-                  type="button"
-                  className="button-done"
-                  disabled={saving}
-                  aria-label={`Called ${id}`}
-                  onClick={() => onRecord(id, "called")}
-                >
-                  Called
-                </button>
-                <button
-                  type="button"
-                  disabled={saving}
-                  aria-label={`No answer from ${id}`}
-                  onClick={() => onRecord(id, "no_answer")}
-                >
-                  No answer
-                </button>
+                <div>
+                  <button
+                    type="button"
+                    className="button-done"
+                    disabled={saving}
+                    aria-label={`Called ${id}`}
+                    onClick={() => onRecord(id, "called")}
+                  >
+                    <Icon name="check" /> Called
+                  </button>
+                  <button
+                    type="button"
+                    className="button-missed"
+                    disabled={saving}
+                    aria-label={`No answer from ${id}`}
+                    onClick={() => onRecord(id, "no_answer")}
+                  >
+                    <Icon name="missed" /> No answer
+                  </button>
+                </div>
               </td>
             </tr>
           );

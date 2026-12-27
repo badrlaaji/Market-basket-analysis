@@ -24,7 +24,7 @@ _Demo video (2 min): coming soon._
 <details>
 <summary>More screenshots: this week, win back with the customer card, buying patterns, dark theme, phone</summary>
 
-![This week: the last full month, the customers to call with their buttons, products to sell together](docs/img/web-overview.png)
+![This week: the calls left as a loyalty card, the last full month, who to call first, products to sell together](docs/img/web-overview.png)
 
 ![All buying patterns: the patterns that match and the selected one in plain words](docs/img/web-rules.png)
 
@@ -170,7 +170,7 @@ Parameters are validated (for example `min_confidence` and `threshold` in [0, 1]
 
 | Page (menu) | Question | What you can do |
 | --- | --- | --- |
-| `/` This week | How is the shop doing, and who do I call? | The last full month against the year before; the first calls of the week with *Called* / *No answer* on each row and a loyalty card of 25 stamps; products to sell together; customer groups; monthly sales |
+| `/` This week | How is the shop doing, and who do I call? | The last full month against the year before; the first calls of the week with *Called* / *No answer* on each row, a loyalty card of 25 stamps and one button to start; products to sell together; customer groups; monthly sales |
 | `/rules` (Sell more, tab "All buying patterns") | Which products sell together? | Filter by product, how often and strength; read a pattern in plain words; CSV download. Analysts: map of every rule, flows, one product's rules, distributions |
 | `/basket` Sell more | What else goes in this basket? | Example baskets, popular products, search; the basket as a receipt with "customers often add"; a "Same range" badge on variants of a basket product and a switch to hide them; best sellers, labelled, when the basket leads to no pattern |
 | `/segments` Customers | Who are the customers? | One table: size, share of the sales, typical spending and last order, customers to call in each group (a link to their list). Profile and favourite products of the chosen group. Analysts: shares, scatter, radar, RFM grid, treemap, 90-day moves, silhouette per k |

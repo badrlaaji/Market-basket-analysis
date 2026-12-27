@@ -11,16 +11,21 @@ export default function PairList({ rules }: { rules: Rule[] }) {
         {rules.map((rule) => (
           <li key={`${rule.antecedent}-${rule.consequent}`}>
             <p>
-              <strong>{rule.antecedent_names.map(productName).join(" + ")}</strong>
-              <br />
-              with <strong>{productName(rule.consequent_name)}</strong>
+              {rule.antecedent_names.map(productName).join(" + ")}
+              <span className="pair-plus">
+                <span aria-hidden="true">+ </span>
+                <span className="visually-hidden">with </span>
+                {productName(rule.consequent_name)}
+              </span>
             </p>
-            <p className="note">
-              {formatPercent(rule.confidence, 0)} of the orders with the first have the second.
+            <p className="pair-share">
+              <strong>{formatPercent(rule.confidence, 0)}</strong>
+              <span>take both</span>
             </p>
           </li>
         ))}
       </ul>
+      <p className="note">Of the orders with the first product, the share that also has the second.</p>
       <Link href="/basket">Find what goes with a product</Link>
     </section>
   );

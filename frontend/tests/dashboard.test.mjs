@@ -27,7 +27,7 @@ test("no change is shown without a complete month a year before", () => {
 
 test("one slot per call of the week, the treated ones first", () => {
   const week = { target: 5, done: 3, left: 2 };
-  const handled = [{ customer_id: 1, status: "called" }, { customer_id: 2, status: "no_answer" }];
+  const handled = [{ customer_id: 1, status: "no_answer" }, { customer_id: 2, status: "called" }];
   assert.deepEqual(slots(week, handled), ["called", "no_answer", "do_not_contact", "left", "left"]);
   // more calls than planned: no negative number of slots
   assert.equal(slots({ target: 2, done: 3, left: 0 }, handled).length, 3);

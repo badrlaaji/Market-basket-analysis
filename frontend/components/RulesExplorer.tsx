@@ -102,6 +102,7 @@ export default function RulesExplorer({
           </span>
           <input
             type="range"
+            aria-label="How often, at least"
             min={0.2}
             max={0.9}
             step={0.05}
@@ -118,6 +119,7 @@ export default function RulesExplorer({
           </span>
           <input
             type="range"
+            aria-label="Strength, at least"
             min={1.5}
             max={30}
             step={0.5}

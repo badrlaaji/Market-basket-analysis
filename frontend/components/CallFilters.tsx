@@ -1,4 +1,5 @@
 // No hooks and no "use client": rendered inside CallDesk (client).
+import Icon from "@/components/Icon";
 import { callsExportQuery, type CallState, type ListTab } from "@/lib/calls";
 import { formatInt } from "@/lib/format";
 import type { CallPage, CallSort, SegmentProfile } from "@/lib/types";
@@ -46,7 +47,7 @@ export default function CallFilters({
       </fieldset>
       <div className="desk-selects">
         <label className="field">
-          Customer group
+          Group
           <select
             name="segment"
             value={state.segment ?? ""}
@@ -76,8 +77,8 @@ export default function CallFilters({
             ))}
           </select>
         </label>
-        <a className="button" href={`/api/calls/export${callsExportQuery(state)}`} download>
-          Download for Excel
+        <a className="button button-icon" href={`/api/calls/export${callsExportQuery(state)}`} download>
+          <Icon name="download" /> Excel file
         </a>
       </div>
     </div>

@@ -33,9 +33,9 @@ export function monthFigures(months: Month[]): MonthFigures | null {
 
 export type Slot = StatusName | "left";
 
-/** The calls of the week as a loyalty card: one slot per call, the treated ones first. */
+/** The calls of the week as a loyalty card: one slot per call. Called, no answer, excluded, left. */
 export function slots(week: Week, handled: HandledCustomer[]): Slot[] {
-  const treated: Slot[] = handled.map((customer) => customer.status);
+  const treated: Slot[] = handled.map((customer) => customer.status).sort(); // "called" first
   // Excluded customers count as done, but the API never lists them
   const excluded = Math.max(0, week.done - treated.length);
   return [

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { CallPage, StatusName } from "@/lib/types";
 
 const LEAVE_MS = 220; // time for the row to leave (see .is-leaving in dashboard.css)
@@ -8,6 +9,16 @@ async function fetchCalls(query: string): Promise<CallPage> {
   const response = await fetch(`/api/calls${query}`);
   if (!response.ok) throw new Error(`status ${response.status}`);
   return response.json() as Promise<CallPage>;
+}
+
+/** Show a new list; the rows that stay slide to their new place (not under an open dialog). */
+function slide(show: () => void): void {
+  const still =
+    !document.startViewTransition ||
+    document.querySelector("dialog[open]") !== null ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (still) show();
+  else document.startViewTransition(() => flushSync(show));
 }
 
 /**
@@ -21,14 +32,19 @@ export function useCalls(initialPage: CallPage, query: string) {
   const [error, setError] = useState("");
   const latest = useRef(0); // number of the last request: an older answer is ignored
 
-  const load = useCallback((wanted: string): Promise<void> => {
+  const load = useCallback((wanted: string, moving = false): Promise<void> => {
     const request = ++latest.current;
     return fetchCalls(wanted)
       .then((body) => {
         if (request !== latest.current) return;
-        setPage(body);
-        setShownQuery(wanted);
-        setError("");
+        const show = () => {
+          setPage(body);
+          setShownQuery(wanted);
+          setError("");
+          setLeaving(null);
+        };
+        if (moving) slide(show);
+        else show();
       })
       .catch(() => {
         if (request !== latest.current) return;
@@ -57,7 +73,8 @@ export function useCalls(initialPage: CallPage, query: string) {
       setError(`Customer ${id} was not saved. Check the connection, then try again.`);
       return false;
     }
-    await Promise.all([load(query), left]);
+    await left; // the row is gone before the others move up
+    await load(query, true);
     setLeaving(null);
     return true;
   }

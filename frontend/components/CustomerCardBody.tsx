@@ -75,9 +75,9 @@ function LastOrders({ card }: { card: CustomerCard }) {
   const last = card.orders.slice(-LAST_ORDERS).reverse();
   if (last.length === 0) return null;
   return (
-    <>
+    <div className="card-receipt">
       <h3>Last orders</h3>
-      <dl className="card-orders">
+      <dl>
         {last.map((order) => (
           <div key={order.day}>
             <dt>{formatDate(order.day)}</dt>
@@ -85,7 +85,7 @@ function LastOrders({ card }: { card: CustomerCard }) {
           </div>
         ))}
       </dl>
-    </>
+    </div>
   );
 }
 

@@ -27,9 +27,13 @@ export default async function ThisWeekPage({ searchParams }: PageProps<"/">) {
 
   return (
     <main className="dashboard">
-      <h1>This week</h1>
-      {figures && <MonthFigures figures={figures} />}
-      <CallDesk home initialState={state} initialPage={calls} profiles={profiles}>
+      <CallDesk
+        home
+        initialState={state}
+        initialPage={calls}
+        profiles={profiles}
+        summary={figures && <MonthFigures figures={figures} />}
+      >
         <PairList rules={pairs(rules.rules, PAIRS)} />
         <GroupTable profiles={profiles} />
       </CallDesk>

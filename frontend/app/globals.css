@@ -1985,42 +1985,41 @@ tr.is-selected > * {
   color: var(--pop);
 }
 
+/* The figures of the customer, one line each: the panel is too narrow for columns */
 .card-figures {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0;
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  overflow: hidden;
+  border-top: 1px solid var(--rule);
 }
 
 .card-figures > div {
-  padding: 0.7rem 0.8rem;
-}
-
-.card-figures > div + div {
-  border-left: 1px solid var(--rule);
-}
-
-.card-figures .is-stake {
-  background: var(--pop-wash);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--rule);
 }
 
 .card-figures dt {
   color: var(--ink-2);
-  font-size: var(--step--1);
 }
 
 .card-figures dd {
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--step-1);
+  font-size: 1.375rem;
+  line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
 
+.card-figures .is-stake dd {
+  color: var(--pop);
+}
+
 .card-figures dd.note {
+  grid-column: 1 / -1;
   font-family: var(--font);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
 }
 
 .panel-scroll h3 {

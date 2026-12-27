@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import CustomerCardBody from "@/components/CustomerCardBody";
+import Icon from "@/components/Icon";
 import { formatDate } from "@/lib/format";
 import type { CustomerCard, CustomerStatus, StatusName } from "@/lib/types";
 import { useNarrow } from "@/lib/useNarrow";
@@ -114,7 +115,7 @@ export default function CustomerPanel({
             disabled={!onPrevious}
             aria-label="Previous customer"
           >
-            ‹
+            <Icon name="previous" />
           </button>
           <button
             type="button"
@@ -123,7 +124,7 @@ export default function CustomerPanel({
             disabled={!onNext}
             aria-label="Next customer"
           >
-            ›
+            <Icon name="next" />
           </button>
           <button
             type="button"
@@ -131,7 +132,7 @@ export default function CustomerPanel({
             onClick={requestClose}
             aria-label="Close the card"
           >
-            ×
+            <Icon name="close" />
           </button>
         </div>
       </div>
@@ -170,10 +171,10 @@ export default function CustomerPanel({
             disabled={saving}
             onClick={() => onRecord("called")}
           >
-            Called
+            <Icon name="check" /> Called
           </button>
           <button type="button" disabled={saving} onClick={() => onRecord("no_answer")}>
-            No answer
+            <Icon name="missed" /> No answer
           </button>
           <button
             type="button"
