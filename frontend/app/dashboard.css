@@ -82,21 +82,43 @@ h1.question {
 .tone-seg-2 { --tone: var(--series-3); }
 .tone-seg-3 { --tone: var(--series-4); }
 
-/* An icon on a light square of its own colour */
+/* A white icon on a glossy tile: light from the top left, a shadow of its own colour */
 .tile-icon {
-  --tone: var(--accent);
+  --tone: var(--tile-accent);
+  --deep: color-mix(in oklab, var(--tone) 74%, var(--tile-shade));
+  position: relative;
   display: grid;
   flex: none;
   place-items: center;
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: var(--radius-sm);
-  background: color-mix(in oklab, var(--tone) 15%, var(--surface));
-  color: var(--tone);
+  width: 2.9rem;
+  height: 2.9rem;
+  border-radius: 0.95rem;
+  background:
+    radial-gradient(120% 90% at 20% 0%, color-mix(in srgb, var(--on-tile) 34%, transparent), transparent 60%),
+    linear-gradient(150deg, var(--tone), var(--deep));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--on-tile) 45%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--tile-shade) 22%, transparent),
+    0 6px 12px -5px color-mix(in srgb, var(--deep) 65%, transparent);
 }
 
+.tile-icon svg {
+  width: 1.6rem;
+  height: 1.6rem;
+  fill: var(--on-tile);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2.2;
+}
+
+.tile-icon .soft { opacity: 0.55; }
+.tile-icon .line,
+.tile-icon .soft-line { fill: none; stroke: var(--on-tile); }
+.tile-icon .soft-line { opacity: 0.65; }
+.tile-icon .cut { fill: none; stroke: var(--deep); stroke-width: 1.9; }
+
 .tile-icon.tone-coral { --tone: var(--coral); }
-.tile-icon.tone-gold { --tone: var(--gold); }
+.tile-icon.tone-gold { --tone: var(--tile-gold); }
 .tile-icon.tone-seg-0 { --tone: var(--series-1); }
 .tile-icon.tone-seg-1 { --tone: var(--series-2); }
 .tile-icon.tone-seg-2 { --tone: var(--series-3); }

@@ -1,11 +1,11 @@
 // No hooks and no "use client": rendered on the server.
-import Icon, { type IconName } from "@/components/Icon";
 import Meter from "@/components/Meter";
+import TileIcon, { type TileIconName } from "@/components/TileIcon";
 import { formatPercent } from "@/lib/format";
 import type { ModelReport } from "@/lib/types";
 
 // The 7 facts of ml/repurchase.py, as questions a shopkeeper would ask
-const FACTS: Record<string, { icon: IconName; label: string }> = {
+const FACTS: Record<string, { icon: TileIconName; label: string }> = {
   frequency: { icon: "repeat", label: "How many times did they order?" },
   recency: { icon: "clock", label: "How long ago was the last order?" },
   invoices_90d: { icon: "calendar", label: "Did they order in the last 90 days?" },
@@ -21,9 +21,7 @@ export default function Signals({ importances }: { importances: ModelReport["imp
     <ul className="meter-list">
       {importances.map(({ feature, importance }) => (
         <li key={feature}>
-          <span className="tile-icon tone-accent">
-            <Icon name={FACTS[feature]?.icon ?? "list"} />
-          </span>
+          <TileIcon name={FACTS[feature]?.icon ?? "box"} />
           <div>
             <Meter share={importance} />
             {FACTS[feature]?.label ?? feature}

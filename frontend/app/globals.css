@@ -23,6 +23,10 @@
   --coral: #c8452f;
   --coral-2: #a5321f;
   --on-coral: #ffffff;
+  --tile-accent: #2c8468; /* icon tiles: colour, icon, shade */
+  --tile-gold: #b7791f;
+  --on-tile: #ffffff;
+  --tile-shade: #14241e;
   --pop-wash: #f8e9e7;
   --loss: #9e3a2a; /* negative net spend only */
   --focus: #bf3a32;

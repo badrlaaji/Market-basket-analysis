@@ -9,7 +9,6 @@ import {
   productName,
 } from "@/lib/format";
 import type {
-  CalibrationBin,
   ModelMetrics,
   Month,
   Rule,

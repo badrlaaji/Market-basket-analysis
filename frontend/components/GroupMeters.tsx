@@ -1,8 +1,15 @@
 import Link from "next/link";
-import Icon from "@/components/Icon";
 import Meter from "@/components/Meter";
+import TileIcon, { type TileIconName } from "@/components/TileIcon";
 import { formatInt, formatPercent } from "@/lib/format";
 import type { SegmentProfile } from "@/lib/types";
+
+const GROUP_ICONS: Record<string, TileIconName> = {
+  Champions: "crown",
+  Promising: "sprout",
+  "At risk": "hourglass",
+  Lost: "moon",
+};
 
 /** The customer groups: what each one brings, and how many they are. */
 export default function GroupMeters({ profiles }: { profiles: SegmentProfile[] }) {
@@ -12,9 +19,10 @@ export default function GroupMeters({ profiles }: { profiles: SegmentProfile[] }
       <ul className="meter-list">
         {profiles.map((profile) => (
           <li key={profile.segment}>
-            <span className={`tile-icon tone-seg-${profile.segment}`}>
-              <Icon name="person" />
-            </span>
+            <TileIcon
+              name={GROUP_ICONS[profile.segment_name] ?? "person"}
+              tone={`seg-${profile.segment}`}
+            />
             <div>
               <Meter share={profile.revenue_share} tone={`seg-${profile.segment}`} />
               <Link href={`/segments?segment=${profile.segment}`}>{profile.segment_name}</Link>

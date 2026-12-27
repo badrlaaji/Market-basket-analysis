@@ -4,10 +4,10 @@ import CheckTimeline from "@/components/CheckTimeline";
 import DataQuality from "@/components/DataQuality";
 import ExpectedReal from "@/components/ExpectedReal";
 import HundredDots from "@/components/HundredDots";
-import Icon from "@/components/Icon";
 import ModelCharts from "@/components/ModelCharts";
 import PeopleGroups from "@/components/PeopleGroups";
 import Signals from "@/components/Signals";
+import TileIcon from "@/components/TileIcon";
 import { fetchApi } from "@/lib/fastapi";
 import { formatInt, formatPercent } from "@/lib/format";
 import { seasonNote } from "@/lib/insights";
@@ -39,18 +39,14 @@ export default async function ModelPage() {
       <ul className="verdicts">
         <li>
           <a href="#order" className="tile">
-            <span className="tile-icon tone-accent">
-              <Icon name="check" />
-            </span>
+            <TileIcon name="check" />
             <strong>Who comes first</strong>
             <span>Reliable. Customers with a better score order again more often.</span>
           </a>
         </li>
         <li>
           <a href="#chances" className="tile">
-            <span className="tile-icon tone-coral">
-              <Icon name="missed" />
-            </span>
+            <TileIcon name="cross" tone="coral" />
             <strong>The exact chance</strong>
             <span>Too low before Christmas: read it as a rank, not as a promise.</span>
           </a>
@@ -58,9 +54,7 @@ export default async function ModelPage() {
         {quality && (
           <li>
             <a href="#rows" className="tile">
-              <span className="tile-icon tone-accent">
-                <Icon name="check" />
-              </span>
+              <TileIcon name="check" />
               <strong>The sales rows</strong>
               <span>
                 {formatPercent(quality.clean_rows / quality.raw_rows, 0)} are used. The others are
