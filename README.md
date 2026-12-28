@@ -14,8 +14,9 @@ An online gift retailer wants three answers from its transaction history:
 
 ## Demo
 
-<!-- Demo video (2 min): drag the .mp4 into this README on GitHub, or paste its link here. -->
-_Demo video (2 min): coming soon._
+[![The app in use: a call recorded, a customer card, a basket, the score check](docs/demo/demo.gif)](docs/demo/demo.mp4)
+
+[Watch the full demo](docs/demo/demo.mp4) (1 min 42 s, no sound).
 
 | Basket helper (association rules) | Customer groups (clustering) | Score reliability (classification) |
 | --- | --- | --- |
@@ -197,7 +198,7 @@ infra/         docker-compose.yml, make_env.sh, db/ (tables of both databases, r
 tests/         pytest on tiny hand-made datasets and a real PostgreSQL
 scripts/       seed_source.py (demo sales), download_data.py, check_spark.py, check_rules.py
 .github/       workflows/ci.yml
-docs/img/      screenshots
+docs/          img/ (screenshots), demo/ (video and GIF)
 ```
 
 ## Limitations
