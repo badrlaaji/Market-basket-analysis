@@ -14,9 +14,20 @@ An online gift retailer wants three answers from its transaction history:
 
 ## Demo
 
-[![The app in use: a call recorded, a customer card, a basket, the score check](docs/demo/demo.gif)](docs/demo/demo.mp4)
+[![The app explained: the rhythm of the orders, a call recorded, a basket suggestion, the score check](docs/demo/demo.gif)](docs/demo/demo.mp4)
 
-[Watch the full demo](docs/demo/demo.mp4) (1 min 42 s, no sound).
+[Watch the full demo](docs/demo/demo.mp4) (2 min 58 s, no sound, each screen is explained).
+
+What you see in the demo:
+
+- **This week:** the 25 customers to call. Each line of the drawing is a day they ordered, red is the silence since.
+- **At stake:** what a customer spent in the last 12 months × the risk that they do not order again within 90 days.
+- **Customer card:** why to call, and a first sentence about a product they used to buy.
+- **Called:** one click records the call, and the customer leaves the list for 30 days.
+- **Win back:** three lists: to call (late or unlikely to order again), lost (silent for a year), one order only.
+- **Sell more:** what customers often add to a basket, learned from 39,213 past orders.
+- **Customers:** four groups with similar habits, from the best customers to the lost ones.
+- **Can I trust these numbers?** The score was tested on 90 days it had never seen, and its limit is shown.
 
 | Basket helper (association rules) | Customer groups (clustering) | Score reliability (classification) |
 | --- | --- | --- |
